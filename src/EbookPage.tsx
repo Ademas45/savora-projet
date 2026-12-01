@@ -23,7 +23,14 @@ export function EbookPage({ products, onAdd }: { products: Product[]; onAdd: (id
       const res = await fetch('/.netlify/functions/secure-download', { method: 'POST', headers, body: JSON.stringify({ productId: product.id }) });
       const out = await res.json().catch(() => ({}));
       if (!res.ok || !out.url) throw new Error(out.error || 'Téléchargement indisponible.');
-      window.location.assign(out.url);
+      const fileRes = await fetch(out.url);
+      if (!fileRes.ok) throw new Error('Téléchargement indisponible.');
+      const blob = await fileRes.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `${product.slug || 'ebook'}.pdf`;
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
     } catch (e) { setMsg(e instanceof Error ? e.message : 'Téléchargement impossible.'); }
     finally { setBusy(false); }
   };

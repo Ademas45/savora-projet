@@ -85,13 +85,21 @@ export function CustomerAccountPage({ view = 'overview' }: { view?: 'overview' |
   }, [userEmail, navigate]);
 
   const signOut = async () => { await supabase?.auth.signOut(); setUserEmail(null); setProfileId(null); setItems([]); setSupabaseOrders([]); setMessage('Vous êtes déconnecté.'); };
-  const download = async (productId: string) => {
+  const download = async (productId: string, title: string) => {
     if (!supabase) return;
     const { data } = await supabase.auth.getSession();
     const response = await fetch('/.netlify/functions/secure-download', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token ?? ''}` }, body: JSON.stringify({ productId }) });
     const payload = await response.json().catch(() => ({}));
-    if (response.ok && payload.url) window.location.assign(payload.url);
-    else setMessage(payload.error || 'Le lien sécurisé est momentanément indisponible.');
+    if (!response.ok || !payload.url) { setMessage(payload.error || 'Le lien sécurisé est momentanément indisponible.'); return; }
+    try {
+      const fileRes = await fetch(payload.url);
+      const blob = await fileRes.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `${slugify(title) || 'ebook'}.pdf`;
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+    } catch { window.location.assign(payload.url); }
   };
   const saveProfile = async (event: FormEvent) => {
     event.preventDefault();
@@ -139,7 +147,7 @@ export function CustomerAccountPage({ view = 'overview' }: { view?: 'overview' |
 
       {section === 'purchases' && <>
         <h2>Formations et e-books accessibles</h2>
-        {items.length ? <div className="account-purchases">{items.map(item => <article key={`${item.order_id}-${item.product_id}`}><BookOpen size={20}/><div><b>{item.product_title}</b><small>{item.product_type === 'ebook' ? 'E-book · Paiement confirmé' : 'Formation · Accès illimité'}</small></div>{item.product_type === 'ebook' ? <button className="button button-outline" onClick={() => void download(item.product_id)}><ArrowDown size={15}/> Télécharger</button> : <Link to={`/formation/${slugify(item.product_title)}`} className="button button-outline">Continuer <ArrowRight size={15}/></Link>}</article>)}</div>
+        {items.length ? <div className="account-purchases">{items.map(item => <article key={`${item.order_id}-${item.product_id}`}><BookOpen size={20}/><div><b>{item.product_title}</b><small>{item.product_type === 'ebook' ? 'E-book · Paiement confirmé' : 'Formation · Accès illimité'}</small></div>{item.product_type === 'ebook' ? <button className="button button-outline" onClick={() => void download(item.product_id, item.product_title)}><ArrowDown size={15}/> Télécharger</button> : <Link to={`/formation/${slugify(item.product_title)}`} className="button button-outline">Continuer <ArrowRight size={15}/></Link>}</article>)}</div>
           : <div className="account-setup-note"><LockKeyhole/><p>Aucun achat confirmé n’est associé à ce compte. Une commande en attente de paiement ne débloque pas encore ses contenus.</p></div>}
       </>}
 

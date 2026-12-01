@@ -211,15 +211,43 @@ function CoursePage({ products, onAdd }: { products: Product[]; onAdd: (id: stri
   const { slug } = useParams();
   const product = products.find(item => item.slug === slug) || products.find(item => item.category === 'Formation')!;
   const [saved, setSaved] = useState(false);
+  const [videoBusy, setVideoBusy] = useState(false);
+  const [videoMsg, setVideoMsg] = useState('');
+  const [fullVideoUrl, setFullVideoUrl] = useState('');
   const previewSrc = product.previewPath ? supabase?.storage.from('course-videos-private').getPublicUrl(product.previewPath).data.publicUrl : (product.assetUrl || previewVideo);
+  const isFree = (product.price ?? 0) === 0;
+  const loadFullVideo = async (download = false) => {
+    if (!supabase) { setVideoMsg('Connexion requise pour la vidéo complète.'); return; }
+    setVideoBusy(true); setVideoMsg('');
+    try {
+      const { data } = await supabase.auth.getSession();
+      const res = await fetch(`/.netlify/functions/secure-video?product_id=${encodeURIComponent(product.id)}`, { headers: data.session?.access_token ? { Authorization: `Bearer ${data.session.access_token}` } : {} });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok || !(out.videoUrl || out.playerUrl)) throw new Error(out.error || 'Vidéo indisponible.');
+      if (out.playerUrl) { window.open(out.playerUrl, '_blank', 'noopener'); return; }
+      setFullVideoUrl(out.videoUrl);
+      if (download) {
+        const fileRes = await fetch(out.videoUrl);
+        const blob = await fileRes.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = `${product.slug || 'formation'}.mp4`;
+        document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+      }
+    } catch (e) { setVideoMsg(e instanceof Error ? e.message : 'Vidéo indisponible.'); }
+    finally { setVideoBusy(false); }
+  };
   return <div className="page-content course-page"><div className="breadcrumb"><Link to="/boutique">Boutique</Link><ChevronRight size={13}/> Formations <ChevronRight size={13}/> {product.title}</div>
-    <div className="course-layout"><div className="course-main"><div className="course-video"><video controls playsInline preload="metadata" poster={product.image} aria-label={`Aperçu gratuit : ${product.title}`}><source src={previewSrc} type="video/mp4"/>Votre navigateur ne prend pas en charge la lecture vidéo.</video><span className="video-label"><CirclePlay size={14}/> {product.previewPath ? 'APERÇU GRATUIT' : 'APERÇU'}</span><p className="video-lock-note"><LockKeyhole size={14}/> {product.hasFullVideo ? 'Vidéo complète disponible après achat confirmé.' : 'La vidéo complète sera disponible après achat confirmé.'}</p></div>
+    <div className="course-layout"><div className="course-main"><div className="course-video"><video controls playsInline preload="metadata" poster={product.image} aria-label={fullVideoUrl ? `Vidéo complète : ${product.title}` : `Aperçu gratuit : ${product.title}`} src={fullVideoUrl || previewSrc} controlsList="nodownload" onContextMenu={e => e.preventDefault()}>Votre navigateur ne prend pas en charge la lecture vidéo.</video><span className="video-label"><CirclePlay size={14}/> {fullVideoUrl ? 'VIDÉO COMPLÈTE' : (product.previewPath ? 'APERÇU GRATUIT' : 'APERÇU')}</span><p className="video-lock-note"><LockKeyhole size={14}/> {fullVideoUrl ? 'Accès confirmé.' : isFree ? 'Vidéo complète gratuite après connexion.' : 'Vidéo complète disponible après achat confirmé.'}</p></div>
       <div className="course-title-row"><div><span className="eyebrow">SAVORA · FORMATION CULINAIRE EN LIGNE</span><h1>{product.title}</h1><p className="course-subtitle">Apprenez les bons gestes depuis chez vous, avec les conseils de notre atelier.</p></div><button className={`icon-action ${saved ? 'saved' : ''}`} onClick={() => setSaved(!saved)} aria-label={saved ? 'Retiré des favoris' : 'Ajouter aux favoris'}><Heart size={20} fill={saved ? 'currentColor' : 'none'}/></button></div>
       <div className="course-facts"><span><Video size={16}/> 8 leçons vidéo</span><i/><span><BookOpen size={16}/> Accès à vie</span><i/><span><UserRound size={16}/> Tous niveaux</span></div>
       <section className="learn-card"><span className="eyebrow">PROGRAMME · 8 LEÇONS</span><h2>Ce que vous allez apprendre</h2><div className="curriculum-list"><span>01 · Préparer la détrempe</span><span>02 · Beurrer et réaliser les tours</span><span>03 · Repos et maîtrise des températures</span><span>04 · Façonnage, pousse et cuisson</span></div><div className="learn-list"><span><Check size={17}/> Préparer une détrempe bien équilibrée</span><span><Check size={17}/> Réussir le tourage et les temps de repos</span><span><Check size={17}/> Façonner des pièces régulières</span><span><Check size={17}/> Choisir la bonne température de cuisson</span></div></section>
       <section className="course-review-note"><span className="eyebrow">RETOURS ILLUSTRATIFS</span><p>Les avis associés aux formations dans cette maquette sont des exemples non vérifiés.</p></section><div className="included-card"><div className="included-icon"><BookOpen size={20}/></div><div><span className="eyebrow">BONUS INCLUS</span><b>Le carnet de recettes en PDF</b><p>Les grammages, les étapes et les notes utiles, à garder sous la main.</p></div><span className="included-free">OFFERT</span></div>
     </div>
-    <aside className="course-aside"><div className="course-purchase"><span className="eyebrow">ACCÈS ILLIMITÉ</span><div className="course-price">{money(product.price)}</div><span className="price-detail">Paiement unique · accès à vie</span><button className="button button-primary full-button" onClick={() => onAdd(product.id)}>Acheter avec Mobile Money <ArrowRight size={16}/></button><div className="accepted-payment"><span><Wallet size={16}/> MTN MoMo</span><span><Wallet size={16}/> Moov Money</span></div><div className="secure-note"><LockKeyhole size={14}/> Paiement sécurisé · simulation en maquette</div></div><div className="course-help"><span>Une question avant de commencer ?</span><a href="https://wa.me/2290141568990" target="_blank" rel="noreferrer">Parler à l’atelier <ArrowUpRight size={14}/></a></div></aside></div>
+    <aside className="course-aside"><div className="course-purchase"><span className="eyebrow">{isFree ? 'GRATUIT' : 'ACCÈS ILLIMITÉ'}</span><div className="course-price">{isFree ? '0 FCFA' : money(product.price)}</div><span className="price-detail">{isFree ? 'Connexion requise · accès formation' : 'Paiement unique · accès à vie'}</span>
+      {!fullVideoUrl ? <button className="button button-primary full-button" onClick={() => void loadFullVideo(false)} disabled={videoBusy}><CirclePlay size={16}/> {videoBusy ? 'Chargement…' : 'Voir la vidéo complète'}</button> : <button className="button button-primary full-button" onClick={() => void loadFullVideo(true)} disabled={videoBusy}><ArrowDown size={16}/> {videoBusy ? 'Préparation…' : 'Télécharger la vidéo'}</button>}
+      {!isFree && <button className="button button-outline full-button" onClick={() => onAdd(product.id)}>Acheter la formation <ArrowRight size={16}/></button>}
+      {videoMsg && <p className="form-message" role="status">{videoMsg}</p>}
+      <div className="accepted-payment"><span><Wallet size={16}/> MTN MoMo</span><span><Wallet size={16}/> Moov Money</span></div><div className="secure-note"><LockKeyhole size={14}/> {isFree ? 'Vidéo accessible après connexion.' : 'Paiement confirmé requis pour la vidéo complète.'}</div></div><div className="course-help"><span>Une question avant de commencer ?</span><a href="https://wa.me/2290141568990" target="_blank" rel="noreferrer">Parler à l’atelier <ArrowUpRight size={14}/></a></div></aside></div>
   </div>;
 }
 
