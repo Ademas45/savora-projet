@@ -1,0 +1,96 @@
+import { useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, LockKeyhole, ShieldCheck, UserPlus, UserRound } from 'lucide-react';
+import { isAdminRole, useAuthState } from './lib/auth';
+import { supabase, supabaseConfigured } from './lib/supabase';
+import './auth.css';
+
+type Mode = 'login' | 'signup';
+
+export function AuthPage() {
+  const navigate = useNavigate();
+  const auth = useAuthState();
+  const [mode, setMode] = useState<Mode>('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (auth.loading || !auth.email) return;
+    navigate(isAdminRole(auth.role) ? '/admin/' : '/compte', { replace: true });
+  }, [auth.loading, auth.email, auth.role, navigate]);
+
+  const destination = (role: string | null) => isAdminRole(role) ? '/admin/' : '/compte';
+
+  const submit = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!supabase) return;
+    setBusy(true);
+    setMessage('');
+    try {
+      if (mode === 'signup') {
+        const { data, error } = await supabase.auth.signUp({
+          email: email.trim(),
+          password,
+          options: { data: { display_name: name.trim(), phone: phone.trim() } },
+        });
+        if (error) {
+          setMessage(error.message === 'User already registered'
+            ? 'Un compte existe déjà avec cette adresse. Connectez-vous.'
+            : /429|too many|rate limit/i.test(error.message)
+              ? 'Trop de tentatives d’inscription. Réessayez dans quelques minutes.'
+              : `Inscription impossible : ${error.message}`);
+          return;
+        }
+        if (!data.session) {
+          setMessage('Compte créé. Confirmez votre adresse e-mail depuis votre boîte de réception, puis connectez-vous.');
+          setMode('login');
+          return;
+        }
+        navigate('/compte', { replace: true });
+        return;
+      }
+
+      const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      if (error) {
+        setMessage('Connexion impossible. Vérifiez vos identifiants ou créez un compte.');
+        return;
+      }
+      const { data: profile } = await supabase.from('profiles').select('role').eq('id', data.user.id).maybeSingle();
+      navigate(destination(profile?.role ?? 'customer'), { replace: true });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!supabaseConfigured) {
+    return <div className="page-content auth-page"><div className="auth-card"><LockKeyhole size={28}/><h1>Connexion indisponible</h1><p>La configuration Supabase n’est pas terminée. Le site reste accessible en mode démonstration.</p><Link to="/" className="button button-primary">Retour à l’accueil</Link></div></div>;
+  }
+
+  return <div className="page-content auth-page">
+    <div className="breadcrumb"><Link to="/">Accueil</Link><span>›</span> {mode === 'signup' ? 'Inscription' : 'Connexion'}</div>
+    <div className="auth-card">
+      <div className="auth-heading"><span className="auth-icon">{mode === 'signup' ? <UserPlus size={22}/> : <UserRound size={22}/>}</span><span className="eyebrow">ESPACE SAVORA</span><h1>{mode === 'signup' ? 'Créer un compte' : 'Bon retour parmi nous'}</h1><p>{mode === 'signup' ? 'Suivez vos commandes et accédez à vos formations et e-books.' : 'Connectez-vous pour retrouver votre espace client ou votre administration.'}</p></div>
+      <div className="auth-tabs" role="tablist" aria-label="Type de compte">
+        <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'active' : ''} onClick={() => { setMode('login'); setMessage(''); }}>Se connecter</button>
+        <button type="button" role="tab" aria-selected={mode === 'signup'} className={mode === 'signup' ? 'active' : ''} onClick={() => { setMode('signup'); setMessage(''); }}>Créer un compte</button>
+      </div>
+      <form className="auth-form" onSubmit={submit}>
+        {mode === 'signup' && <>
+          <label>Nom affiché<input autoComplete="name" value={name} onChange={e => setName(e.target.value)} placeholder="Votre nom" required/></label>
+          <label>Téléphone<input autoComplete="tel" type="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="01 90 00 00 00" required/></label>
+        </>}
+        <label>Adresse e-mail<input autoComplete="username" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="vous@exemple.com" required/></label>
+        <label>Mot de passe<input autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} type="password" minLength={8} value={password} onChange={e => setPassword(e.target.value)} placeholder="8 caractères minimum" required/></label>
+        {message && <p className="auth-message" role="status">{message}</p>}
+        <button className="button button-primary full-button" disabled={busy} type="submit">{busy ? 'Patientez…' : mode === 'signup' ? 'Créer mon compte' : 'Se connecter'} <ArrowRight size={16}/></button>
+      </form>
+      <div className="auth-note"><ShieldCheck size={16}/><span>Administrateur : vous serez redirigé vers <b>l’espace privé</b>. Client : vers <b>votre espace</b>.</span></div>
+      <Link to="/" className="auth-back"><ArrowLeft size={15}/> Retour à la boutique</Link>
+    </div>
+  </div>;
+}

@@ -1,0 +1,9 @@
+# Sources des médias ajoutés — Maison Damala
+
+Ces visuels servent uniquement à la maquette. Les portraits et avis sont des exemples : ils ne représentent pas des clients ni des employés de Maison Damala et ne doivent pas laisser croire à une recommandation réelle.
+
+- **`demo-avis-pierre_ce3df478.jpg`** — portrait de démonstration de Pierre Habumuremyi, photo Pexels 19379640 : https://www.pexels.com/photo/portrait-of-an-african-man-smiling-19379640/ . La page Pexels indique 4380 × 6570 px. Licence Pexels : https://www.pexels.com/license/ . La documentation Pexels autorise les usages commerciaux sous licence Pexels, mais interdit de suggérer que la personne photographiée soutient ou participe au produit : https://help.pexels.com/hc/en-us/articles/360042295214-Can-I-use-the-photos-and-videos-for-a-commercial-project .
+- **`demo-avis-miriam_f0988f05.jpg`** — portrait de démonstration de Miriam Alonso, photo Pexels 7585202 : https://www.pexels.com/photo/smiling-african-american-woman-putting-on-necklace-7585202/ . Version téléchargée du CDN Pexels en 1600 × 2400 px. Licence et limite de non-approbation : mêmes liens Pexels ci-dessus.
+- **`vitrine-tartes_4fc257a6.jpg`** — vitrine de tartes et pâtisseries, photo de Brett Wharton sur Unsplash : https://unsplash.com/photos/display-case-filled-with-assorted-cakes-and-fruit-tarts-fQEBqoVl6yk . Licence Unsplash : https://unsplash.com/license . La fiche indique un usage gratuit sous licence Unsplash.
+
+Les visuels préexistants dans `public/photos/` et `public/videos/` ont été fournis avec le projet hérité ; leurs URL d’origine individuelles n’étaient pas consignées au démarrage de cette extension. En particulier, utiliser le portrait de cheffe existant comme visuel d’inspiration à remplacer, et non comme identité attestée de la maison.

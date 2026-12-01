@@ -1,0 +1,13 @@
+import { createClient } from '@supabase/supabase-js';
+const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, FIRST_ADMIN_EMAIL, FIRST_ADMIN_PASSWORD } = process.env;
+if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !FIRST_ADMIN_EMAIL || !FIRST_ADMIN_PASSWORD) throw new Error('Configurez SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, FIRST_ADMIN_EMAIL et FIRST_ADMIN_PASSWORD.');
+if (FIRST_ADMIN_PASSWORD.length < 8) throw new Error('Utilisez un mot de passe d’au moins 8 caractères.');
+const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
+const { count, error: checkError } = await db.from('profiles').select('*', {count:'exact',head:true}).eq('role','admin');
+if (checkError) throw checkError;
+if (count) throw new Error('Un administrateur existe déjà. Le script ne peut créer que le premier compte.');
+const { data, error } = await db.auth.admin.createUser({email:FIRST_ADMIN_EMAIL,password:FIRST_ADMIN_PASSWORD,email_confirm:true});
+if (error) throw error;
+const promoted = await db.from('profiles').update({role:'admin'}).eq('id',data.user.id);
+if (promoted.error) throw promoted.error;
+console.log(`Premier compte admin créé: ${FIRST_ADMIN_EMAIL}. Changez le mot de passe après connexion.`);

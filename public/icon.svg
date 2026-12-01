@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <rect width="192" height="192" rx="42" fill="#14284B"/>
+  <path d="M37 77c0-22 19-36 49-36 21 0 39 5 51 14l-12 19c-11-7-24-10-38-10-13 0-20 4-20 10 0 18 82 5 82 48 0 23-21 37-57 37-24 0-46-7-62-19l14-19c14 9 30 14 48 14 15 0 23-4 23-11 0-19-78-6-78-47z" fill="#fff"/>
+  <circle cx="147" cy="143" r="8" fill="#D4B277"/>
+  <text x="96" y="180" fill="#fff" font-family="Arial,sans-serif" font-size="13" font-weight="700" letter-spacing="3" text-anchor="middle">SAVORA</text>
+</svg>

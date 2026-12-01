@@ -1,0 +1,19 @@
+project_id = "savora"
+
+[auth]
+enable_signup = false
+site_url = "http://localhost:8888"
+jwt_expiry = 3600
+minimum_password_length = 12
+password_requirements = "lower_upper_letters_digits_symbols"
+
+[auth.rate_limit]
+email_sent = 3
+sms_sent = 5
+token_verifications = 10
+sign_in_sign_ups = 10
+token_refresh = 100
+
+[auth.sessions]
+timebox = "12h"
+inactivity_timeout = "8h"

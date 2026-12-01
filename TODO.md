@@ -1,0 +1,44 @@
+# TODO — SAVORA
+
+- [ ] **Accueil mobile et ordinateur — vidéo et conversion**
+  - L’accueil comprend une grande vidéo de présentation du pâtissier en arrière-plan (lecture automatique sans son) et un titre accrocheur avec deux boutons : « Commander un gâteau » et « Découvrir les formations ».
+  - La version ordinateur de l’accueil est prévue en plus de la version mobile de 390 px de large.
+  - Le style reste professionnel, simple et haut de gamme : fond blanc, bleu nuit `#14284B`, gris très clair pour les cartes, police sans serif lisible, boutons arrondis de 48 px minimum, beaucoup d’espace blanc et une seule action principale par écran.
+  - Utiliser de vraies photos de haute qualité (gâteaux, croissants, tartes, mains du pâtissier au travail, portrait du pâtissier), jamais d’illustrations.
+- [ ] **Preuves de confiance et marketing d’accueil**
+  - Ajouter un bandeau de confiance avec nombre de clients, avis, paiement Mobile Money sécurisé et livraison.
+  - Ajouter une section témoignages avec photos de clients et notes sur 5 étoiles.
+  - Ajouter une section « Avant et après » ou « Dans les coulisses » avec de courtes vidéos verticales (style Reels).
+  - Ajouter des offres du moment, des packs formation + e-book et un compte à rebours pour une offre limitée. (Pas de code promo.)
+  - Ajouter un bouton WhatsApp flottant, le partage facile des produits et articles sur WhatsApp et Facebook.
+  - Ajouter une inscription à la liste de diffusion pour recevoir recettes gratuites et nouveautés.
+- [ ] **Boutique**
+  - La boutique comprend une recherche et des filtres « Gâteaux », « Formations » et « E-books ».
+  - La grille de produits affiche une photo, une catégorie, une note, un prix en FCFA et un bouton « Ajouter au panier ».
+- [ ] **Commande de gâteau sur mesure**
+  - Le formulaire demande la date, le nombre de parts, le thème, le budget et une photo d’inspiration.
+  - Le client choisit la livraison ou le retrait, renseigne la zone de livraison et voit les frais.
+  - La commande prévoit un acompte par Mobile Money ; la maquette précise qu’aucune transaction réelle n’est effectuée.
+- [ ] **Page d’une formation**
+  - La page comprend une vidéo d’essai gratuite, le programme des leçons, ce que l’on apprend, des avis, l’e-book inclus, le prix et le bouton « Acheter avec Mobile Money ».
+- [ ] **Panier et paiement de démonstration**
+  - Le panier récapitule les articles, permet de choisir MTN Mobile Money, Moov Money ou carte, de saisir un numéro de téléphone et d’actionner « Payer ». Aucun code promo.
+  - Tous les paiements sont simulés : aucune transaction réelle n’est effectuée.
+- [ ] **Espace client « Mes achats »**
+  - L’espace client présente les formations avec une barre de progression et la reprise de la lecture, un certificat de fin de formation à télécharger, des e-books et l’historique des commandes. Aucun quiz.
+- [ ] **Vlog et articles**
+  - Le journal propose une liste filtrée par catégorie, une page d’un article avec vidéo, des boutons de partage et des recettes gratuites.
+- [ ] **Administration mobile et ordinateur**
+  - Le tableau de bord comprend les ventes, les commandes du jour, le stock et les produits et formations les plus vendus.
+  - Il permet l’ajout d’un produit, d’une formation vidéo et d’un e-book. Aucun code promo.
+  - Une version ordinateur de l’administration est prévue en plus de la version mobile-first.
+- [ ] **Publier un article ou un vlog**
+  - Le formulaire permet de choisir « Article » ou « Vlog », de saisir un titre, d’exiger une catégorie avec « Créer une catégorie », d’ajouter une image ou une vidéo de couverture et un contenu, puis d’enregistrer en « Brouillon » ou de « Publier ».
+- [ ] **PWA et médias**
+  - La maquette fournit un manifeste et un service worker pour une expérience installable, avec de vrais médias photographiques et vidéo.
+  - Les visuels de démonstration, avis, mesures commerciales et paiements fictifs sont identifiés comme tels ; aucun média de maquette ne doit être présenté comme la preuve d’une vraie commande ou d’un vrai témoignage client.
+
+- [x] **Logo fourni et contact WhatsApp SAVORA**
+  - Afficher l’image de logo fournie par l’utilisateur sans la régénérer dans l’en-tête, le pied de page et les vues d’administration, avec texte alternatif et cadrage responsive sans déformation.
+  - Le bouton WhatsApp utilise le numéro `0141568990` au format international béninois dans le lien de conversation.
+  - Conserver la maquette non publiée et tous les paiements simulés.
