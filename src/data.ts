@@ -2,7 +2,7 @@ export type ProductType = 'Formation' | 'E-book' | 'Pâtisserie';
 
 export type Product = {
   id: string; slug: string; title: string; category: ProductType; price: number; priceLabel?: string;
-  image: string; description: string; badge?: string; assetUrl?: string; rating: number; sold?: number;
+  image: string; description: string; badge?: string; assetUrl?: string; previewPath?: string; hasFullVideo?: boolean; rating: number; sold?: number;
 };
 export type Story = { id: string; slug: string; kind: 'Article' | 'Vlog'; title: string; category: string; content: string; cover: string; coverType: 'image' | 'video'; duration: string; status: 'Brouillon' | 'Publié'; createdAt: string };
 export type Order = { id: string; date: string; total: number; items: string[]; payment: string; status: string };

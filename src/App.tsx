@@ -15,7 +15,7 @@ import { supabase, supabaseConfigured } from './lib/supabase';
 
 const paymentsEnabled = import.meta.env.VITE_PAYMENTS_ENABLED === 'true';
 
-type PublicProductRow = { id: string; slug: string; title: string; product_type: string; price_xof: number; description: string | null; cover_url: string | null; created_at: string; video_provider?: string | null; video_asset_id?: string | null };
+type PublicProductRow = { id: string; slug: string; title: string; product_type: string; price_xof: number; description: string | null; cover_url: string | null; created_at: string; video_provider?: string | null; video_asset_id?: string | null; preview_video_path?: string | null; video_asset_path?: string | null };
 const typeLabel: Record<string, ProductType> = { formation: 'Formation', ebook: 'E-book', pastry: 'Pâtisserie' };
 const mapProduct = (row: PublicProductRow): Product => ({
   id: row.id,
@@ -25,7 +25,9 @@ const mapProduct = (row: PublicProductRow): Product => ({
   price: row.price_xof,
   image: row.cover_url || (row.product_type === 'formation' ? photos.croissants : row.product_type === 'ebook' ? photos.viennoiseries : photos.display),
   description: row.description || '',
-  assetUrl: row.video_asset_id ? previewVideo : undefined,
+  assetUrl: row.video_asset_id && !row.preview_video_path ? previewVideo : undefined,
+  previewPath: row.preview_video_path || undefined,
+  hasFullVideo: Boolean(row.video_asset_path || row.video_asset_id),
   rating: 4.8,
   badge: row.product_type === 'formation' ? 'Nouveau' : undefined,
 });
@@ -206,8 +208,9 @@ function CoursePage({ products, onAdd }: { products: Product[]; onAdd: (id: stri
   const { slug } = useParams();
   const product = products.find(item => item.slug === slug) || products.find(item => item.category === 'Formation')!;
   const [saved, setSaved] = useState(false);
+  const previewSrc = product.previewPath ? supabase?.storage.from('course-videos-private').getPublicUrl(product.previewPath).data.publicUrl : (product.assetUrl || previewVideo);
   return <div className="page-content course-page"><div className="breadcrumb"><Link to="/boutique">Boutique</Link><ChevronRight size={13}/> Formations <ChevronRight size={13}/> {product.title}</div>
-    <div className="course-layout"><div className="course-main"><div className="course-video"><video controls playsInline preload="metadata" poster={product.image} aria-label={`Aperçu gratuit : ${product.title}`}><source src={product.assetUrl || previewVideo} type="video/mp4"/>Votre navigateur ne prend pas en charge la lecture vidéo.</video><span className="video-label"><CirclePlay size={14}/> APERÇU GRATUIT</span><p className="video-lock-note"><LockKeyhole size={14}/> Vidéo complète disponible après achat confirmé.</p></div>
+    <div className="course-layout"><div className="course-main"><div className="course-video"><video controls playsInline preload="metadata" poster={product.image} aria-label={`Aperçu gratuit : ${product.title}`}><source src={previewSrc} type="video/mp4"/>Votre navigateur ne prend pas en charge la lecture vidéo.</video><span className="video-label"><CirclePlay size={14}/> {product.previewPath ? 'APERÇU GRATUIT' : 'APERÇU'}</span><p className="video-lock-note"><LockKeyhole size={14}/> {product.hasFullVideo ? 'Vidéo complète disponible après achat confirmé.' : 'La vidéo complète sera disponible après achat confirmé.'}</p></div>
       <div className="course-title-row"><div><span className="eyebrow">SAVORA · FORMATION CULINAIRE EN LIGNE</span><h1>{product.title}</h1><p className="course-subtitle">Apprenez les bons gestes depuis chez vous, avec les conseils de notre atelier.</p></div><button className={`icon-action ${saved ? 'saved' : ''}`} onClick={() => setSaved(!saved)} aria-label={saved ? 'Retiré des favoris' : 'Ajouter aux favoris'}><Heart size={20} fill={saved ? 'currentColor' : 'none'}/></button></div>
       <div className="course-facts"><span><Video size={16}/> 8 leçons vidéo</span><i/><span><BookOpen size={16}/> Accès à vie</span><i/><span><UserRound size={16}/> Tous niveaux</span></div>
       <section className="learn-card"><span className="eyebrow">PROGRAMME · 8 LEÇONS</span><h2>Ce que vous allez apprendre</h2><div className="curriculum-list"><span>01 · Préparer la détrempe</span><span>02 · Beurrer et réaliser les tours</span><span>03 · Repos et maîtrise des températures</span><span>04 · Façonnage, pousse et cuisson</span></div><div className="learn-list"><span><Check size={17}/> Préparer une détrempe bien équilibrée</span><span><Check size={17}/> Réussir le tourage et les temps de repos</span><span><Check size={17}/> Façonner des pièces régulières</span><span><Check size={17}/> Choisir la bonne température de cuisson</span></div></section>
@@ -338,7 +341,7 @@ export default function App() {
     if (!supabase) return;
     let alive = true;
     void supabase.from('products')
-      .select('id,slug,title,product_type,price_xof,description,cover_url,created_at,video_provider,video_asset_id')
+      .select('id,slug,title,product_type,price_xof,description,cover_url,created_at,video_provider,video_asset_id,preview_video_path,video_asset_path')
       .eq('status', 'published')
       .order('created_at', { ascending: false })
       .then(({ data, error }) => {

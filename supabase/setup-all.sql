@@ -204,6 +204,8 @@ drop policy if exists course_video_admin_select on storage.objects;
 create policy course_video_admin_select on storage.objects for select to authenticated using (bucket_id='course-videos-private' and public.is_admin());
 drop policy if exists course_video_admin_delete on storage.objects;
 create policy course_video_admin_delete on storage.objects for delete to authenticated using (bucket_id='course-videos-private' and public.is_admin());
+drop policy if exists course_video_preview_read on storage.objects;
+create policy course_video_preview_read on storage.objects for select to anon,authenticated using (bucket_id='course-videos-private' and (storage.foldername(name))[1]='preview');
 
 -- Commandes: admin peut valider/annuler; statut annulÃ© autorisÃ©.
 alter table public.orders drop constraint if exists orders_status_check;
