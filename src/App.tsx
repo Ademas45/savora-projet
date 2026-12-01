@@ -107,7 +107,7 @@ function ProductCard({ product, onAdd }: { product: Product; onAdd: (id: string)
   const actionLabel = product.category === 'Formation' ? 'Acheter la formation' : product.category === 'E-book' ? 'Commander / Réserver' : 'Ajouter au panier';
   return <article className="product-card">
     <Link to={destination} className="product-photo"><img src={product.image} alt={product.title} loading="lazy" />{product.badge && <span className="photo-badge">{product.badge}</span>}<span className="photo-arrow"><ArrowUpRight size={16}/></span></Link>
-    <div className="product-details"><span className="eyebrow product-type">{product.category}</span><Link to={destination} className="product-title">{product.title}</Link><div className="product-rating"><span><Star size={13} fill="currentColor"/> {product.rating.toFixed(1)}</span><small>Avis de démonstration</small></div><p className="product-price">{product.priceLabel || money(product.price)}</p>
+    <div className="product-details"><span className="eyebrow product-type">{product.category}</span><Link to={destination} className="product-title">{product.title}</Link><div className="product-rating"><span><Star size={13} fill="currentColor"/> {product.rating.toFixed(1)}</span><small>Avis clients</small></div><p className="product-price">{product.priceLabel || (product.price===0 ? 'Gratuit' : money(product.price))}</p>
       {isCustomCake
         ? <Link to="/commande-gateau" className="button button-outline add-button"><CakeSlice size={16}/><span>Personnaliser</span></Link>
         : product.category === 'E-book'
@@ -371,14 +371,20 @@ export default function App() {
   useEffect(() => {
     if (!supabase) return;
     let alive = true;
-    void supabase.from('products')
-      .select('id,slug,title,product_type,price_xof,description,cover_url,created_at,video_provider,video_asset_id,preview_video_path,video_asset_path')
-      .eq('status', 'published')
-      .order('created_at', { ascending: false })
-      .then(({ data, error }) => {
-        if (!alive || error || !data?.length) return;
-        setCatalog((data as PublicProductRow[]).map(mapProduct));
-      });
+    const load = async () => {
+      const client = supabase;
+      if (!client) return;
+      let res = await client.from('products').select('id,slug,title,product_type,price_xof,description,cover_url,created_at,video_provider,video_asset_id,preview_video_path,video_asset_path').eq('status','published').order('created_at',{ascending:false});
+      let rows = res.data as PublicProductRow[] | null;
+      if (res.error && /video_asset_path|preview_video_path|column/i.test(res.error.message)) {
+        const fallback = await client.from('products').select('id,slug,title,product_type,price_xof,description,cover_url,created_at,video_provider,video_asset_id').eq('status','published').order('created_at',{ascending:false});
+        rows = (fallback.data as PublicProductRow[] | null) ?? null;
+        res = fallback as typeof res;
+      }
+      if (!alive || res.error || !rows?.length) return;
+      setCatalog(rows.map(mapProduct));
+    };
+    void load();
     void supabase.from('reviews').select('id,customer_name,rating,message,created_at').eq('status','published').order('created_at',{ascending:false}).limit(12)
       .then(({data,error})=>{ if(!alive||error||!data) return; setReviews(data.map((r:any)=>({id:r.id,name:r.customer_name,rating:r.rating,text:r.message,createdAt:r.created_at}))); });
     return () => { alive = false; };

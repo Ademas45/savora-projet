@@ -3,7 +3,9 @@ export default async(event)=>{
   if(event.httpMethod!=='GET')return reply(405,{error:'Méthode refusée'});
   const c=db();
   const id=event.queryStringParameters?.product_id; if(!id)return reply(400,{error:'Formation absente'});
-  const {data:p}=await c.from('products').select('product_type,price_xof,video_provider,video_asset_id,video_asset_path').eq('id',id).maybeSingle();
+  let pRes=await c.from('products').select('product_type,price_xof,video_provider,video_asset_id,video_asset_path').eq('id',id).maybeSingle();
+  if(pRes.error && /video_asset_path|column/i.test(pRes.error.message)) pRes=await c.from('products').select('product_type,price_xof,video_provider,video_asset_id').eq('id',id).maybeSingle();
+  const p=pRes.data;
   if(!p||p.product_type!=='formation')return reply(404,{error:'Formation introuvable'});
   const isFree=Number(p.price_xof)===0;
   if(!isFree){

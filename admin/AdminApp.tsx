@@ -29,15 +29,19 @@ export default function AdminApp() {
 
   const loadData=async()=>{
     if(!client)return;
-    const [cats,items,posts,business,commandes]=await Promise.all([
+    let itemsQuery = await client.from('products').select('id,title,product_type,price_xof,status,category_id,ebook_asset_path,video_asset_path,preview_video_path').order('created_at',{ascending:false});
+    if(itemsQuery.error && /video_asset_path|preview_video_path|column/i.test(itemsQuery.error.message)){
+      itemsQuery = await client.from('products').select('id,title,product_type,price_xof,status,category_id,ebook_asset_path').order('created_at',{ascending:false});
+    }
+    const [cats,posts,business,commandes]=await Promise.all([
       client.from('categories').select('id,name,kind').order('name'),
-      client.from('products').select('id,title,product_type,price_xof,status,category_id,ebook_asset_path,video_asset_path,preview_video_path').order('created_at',{ascending:false}),
       client.from('contents').select('id,title,kind,status,category_id').order('created_at',{ascending:false}),
       client.from('app_settings').select('value').eq('key','business').maybeSingle(),
       client.from('orders').select('id,created_at,status,amount_xof,customer_email,customer_phone,order_items(title_snapshot,quantity,unit_price_xof)').order('created_at',{ascending:false}),
     ]);
+    const items = itemsQuery;
     if(cats.error||items.error||posts.error){setNotice(cats.error?.message||items.error?.message||posts.error?.message||'Chargement impossible.');return;}
-    setCategories(cats.data as Category[]);setProducts(items.data as Product[]);setContents(posts.data as Content[]);setOrders((commandes.data ?? []) as AdminOrder[]);
+    setCategories(cats.data as Category[]);setProducts((items.data??[]) as Product[]);setContents(posts.data as Content[]);setOrders((commandes.data ?? []) as AdminOrder[]);
     if(business.data?.value)setSettings(current=>({...current,...business.data.value}));
   };
   const verifySession=async()=>{
@@ -59,7 +63,19 @@ export default function AdminApp() {
 
   const login=async(e:FormEvent)=>{e.preventDefault();if(!client)return;setBusy(true);setNotice('');const {error}=await client.auth.signInWithPassword({email:email.trim(),password});setBusy(false);if(error){setNotice('Connexion refusée. Vérifiez vos identifiants et réessayez.');return;}await verifySession();};
   const logout=async()=>{signingOut=true;await client?.auth.signOut();setAdminRole(null);setSessionEmail(null);setNotice('Session fermée.');setChecking(false);signingOut=false;};
-  const saveProduct=async(e:FormEvent)=>{e.preventDefault();if(!client)return;setBusy(true);setNotice('');const slug=product.title.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');const row={title:product.title.trim(),slug,product_type:product.product_type,price_xof:Number(product.price_xof),category_id:product.category_id,description:product.description,cover_url:product.cover_url||null,status:product.status,video_provider:product.product_type==='formation'?product.video_provider:null,video_asset_id:product.video_asset_id||null,ebook_asset_path:product.product_type==='ebook'?product.ebook_asset_path||null:null,video_asset_path:product.product_type==='formation'?product.video_asset_path||null:null,preview_video_path:product.product_type==='formation'?product.preview_video_path||null:null};const {data,error}=await client.from('products').insert(row).select('id').single();if(!error&&product.product_type==='formation'&&(product.video_asset_id||product.video_asset_path)){const lesson=await client.from('lessons').insert({product_id:data.id,title:product.title,position:1,video_provider:product.video_asset_path?'upload':product.video_provider,video_asset_id:product.video_asset_id||product.video_asset_path||'',is_preview:false,video_asset_path:product.video_asset_path||null});if(lesson.error)setNotice(`Formation créée, mais l’enregistrement de la leçon a échoué : ${lesson.error.message}`);}else if(error)setNotice(error.message);else setNotice('Produit enregistré.');setBusy(false);if(!error){setProduct(emptyProduct);await loadData();}};
+  const saveProduct=async(e:FormEvent)=>{e.preventDefault();if(!client)return;setBusy(true);setNotice('');const slug=product.title.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');const row:any={title:product.title.trim(),slug,product_type:product.product_type,price_xof:Number(product.price_xof),category_id:product.category_id,description:product.description,cover_url:product.cover_url||null,status:product.status,video_provider:product.product_type==='formation'?product.video_provider:null,video_asset_id:product.video_asset_id||null,ebook_asset_path:product.product_type==='ebook'?product.ebook_asset_path||null:null,video_asset_path:product.product_type==='formation'?product.video_asset_path||null:null,preview_video_path:product.product_type==='formation'?product.preview_video_path||null:null};
+    let ins=await client.from('products').insert(row).select('id').single();
+    if(ins.error && /video_asset_path|preview_video_path|column/i.test(ins.error.message)){
+      const {video_asset_path,preview_video_path,...legacy}=row;
+      ins=await client.from('products').insert(legacy).select('id').single();
+    }
+    const {data,error}=ins;
+    if(!error&&data&&product.product_type==='formation'&&(product.video_asset_id||product.video_asset_path)){
+      const lessonRow:any={product_id:data.id,title:product.title,position:1,video_provider:product.video_asset_path?'upload':product.video_provider,video_asset_id:product.video_asset_id||product.video_asset_path||'',is_preview:false,video_asset_path:product.video_asset_path||null};
+      let lesson=await client.from('lessons').insert(lessonRow);
+      if(lesson.error && /video_asset_path|column/i.test(lesson.error.message)){ const {video_asset_path,...lr}=lessonRow; lesson=await client.from('lessons').insert(lr); }
+      if(lesson.error)setNotice(`Formation créée, mais l’enregistrement de la leçon a échoué : ${lesson.error.message}`);
+    }else if(error)setNotice(error.message);else setNotice('Produit enregistré.');setBusy(false);if(!error){setProduct(emptyProduct);await loadData();}};
   const saveContent=async(e:FormEvent)=>{e.preventDefault();if(!client)return;setBusy(true);const row={title:content.title.trim(),slug:content.title.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''),kind:content.kind,category_id:content.category_id,body:content.body,cover_url:content.cover_url||null,status:content.status};const {error}=await client.from('contents').insert(row);setNotice(error?.message??`${content.kind==='vlog'?'Vlog':'Article'} enregistré.`);setBusy(false);if(!error){setContent(emptyContent);await loadData();}};
   const saveCategory=async(e:FormEvent)=>{e.preventDefault();if(!client)return;const {error}=await client.from('categories').insert({name:categoryName.trim(),kind:tab==='journal'?'content':'product'});setNotice(error?.message??'Catégorie créée.');if(!error){setCategoryName('');await loadData();}};
   const toggleStatus=async(table:'products'|'contents',id:string,status:string)=>{const {error}=await client!.from(table).update({status:status==='published'?'draft':'published'}).eq('id',id);setNotice(error?.message??'Statut mis à jour.');if(!error)await loadData();};
