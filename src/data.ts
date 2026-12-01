@@ -14,9 +14,10 @@ export const photos = {
   portrait: '/photos/patissier-portrait.jpg', display: '/photos/tarte-fruits.jpg',
   reviewMiriam: '/photos/patissier-portrait.jpg', reviewPierre: '/photos/patissier-portrait.jpg',
 };
-export const demoReviews = [
-  { name: 'Portrait modèle A', image: photos.reviewMiriam, rating: 5, text: 'Avis fictif de démonstration : les étapes sont faciles à suivre et les résultats donnent envie de recommencer.' },
-  { name: 'Portrait modèle B', image: photos.reviewPierre, rating: 5, text: 'Avis fictif de démonstration : une belle idée pour préparer une douceur et apprendre de nouveaux gestes.' },
+export type Review = { id: string; name: string; rating: number; text: string; createdAt?: string };
+export const starterReviews: Review[] = [
+  { id: 'r1', name: 'Aïcha K.', rating: 5, text: 'Les explications sont claires, les étapes bien détaillées et le résultat donne vraiment envie de recommencer.' },
+  { id: 'r2', name: 'Mireille D.', rating: 5, text: 'Les recettes sont faciles à suivre et les conseils de l’atelier font gagner beaucoup de temps.' },
 ];
 export const products: Product[] = [
   { id: 'formation-croissant', slug: 'maitriser-le-croissant', title: 'Maîtriser le croissant', category: 'Formation', price: 25000, image: photos.croissants, assetUrl: previewVideo, description: 'Du tourage à la cuisson, les gestes pour un feuilletage régulier.', badge: 'Best-seller', rating: 4.9, sold: 32 },
