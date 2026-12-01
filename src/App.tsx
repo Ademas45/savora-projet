@@ -10,6 +10,7 @@ import {
 import { CartLine, money, Order, photos, previewVideo, Product, ProductType, Review, starterReviews, products as starterProducts, Story } from './data';
 import { CustomerAccountPage } from './AccountPage';
 import { AuthPage } from './AuthPage';
+import { EbookPage } from './EbookPage';
 import { isAdminRole, useAuthState } from './lib/auth';
 import { supabase, supabaseConfigured } from './lib/supabase';
 
@@ -100,7 +101,7 @@ function Frame({ count, email, role }: { count: number; email: string | null; ro
 
 function ProductCard({ product, onAdd }: { product: Product; onAdd: (id: string) => void }) {
   const isCustomCake = product.id === 'cake-custom' || product.slug === 'gateau-signature-sur-mesure';
-  const destination = product.category === 'Formation' ? `/formation/${product.slug}` : product.category === 'E-book' ? '/ebooks' : '/boutique';
+  const destination = product.category === 'Formation' ? `/formation/${product.slug}` : product.category === 'E-book' ? `/ebook/${product.slug}` : '/boutique';
   const moreLink = product.category === 'Formation' ? '/formations' : product.category === 'E-book' ? '/ebooks' : null;
   const moreLabel = product.category === 'Formation' ? 'Voir les autres formations' : 'Voir les autres e-books';
   const actionLabel = product.category === 'Formation' ? 'Acheter la formation' : product.category === 'E-book' ? 'Commander / Réserver' : 'Ajouter au panier';
@@ -109,9 +110,11 @@ function ProductCard({ product, onAdd }: { product: Product; onAdd: (id: string)
     <div className="product-details"><span className="eyebrow product-type">{product.category}</span><Link to={destination} className="product-title">{product.title}</Link><div className="product-rating"><span><Star size={13} fill="currentColor"/> {product.rating.toFixed(1)}</span><small>Avis de démonstration</small></div><p className="product-price">{product.priceLabel || money(product.price)}</p>
       {isCustomCake
         ? <Link to="/commande-gateau" className="button button-outline add-button"><CakeSlice size={16}/><span>Personnaliser</span></Link>
-        : moreLink
-          ? <Link to={moreLink} className="button button-outline add-button" onClick={() => onAdd(product.id)}><Plus size={16}/><span>{actionLabel}</span></Link>
-          : <button className="button button-outline add-button" onClick={() => onAdd(product.id)}><Plus size={16}/><span>{actionLabel}</span></button>}
+        : product.category === 'E-book'
+          ? <Link to={`/ebook/${product.slug}`} className="button button-outline add-button"><BookOpen size={16}/><span>{product.price===0 ? 'Télécharger le PDF' : 'Voir l’e-book'}</span></Link>
+          : moreLink
+            ? <Link to={moreLink} className="button button-outline add-button" onClick={() => onAdd(product.id)}><Plus size={16}/><span>{actionLabel}</span></Link>
+            : <button className="button button-outline add-button" onClick={() => onAdd(product.id)}><Plus size={16}/><span>{actionLabel}</span></button>}
       {moreLink && <Link to={moreLink} className="product-more">{moreLabel} <ArrowRight size={14}/></Link>}
     </div>
   </article>;
@@ -371,6 +374,7 @@ export default function App() {
     <Route path="boutique" element={<ShopPage products={catalog} onAdd={addToCart}/>} />
     <Route path="formations" element={<ShopPage products={catalog} onAdd={addToCart} initialFilter="Formations"/>} />
     <Route path="ebooks" element={<ShopPage products={catalog} onAdd={addToCart} initialFilter="E-books"/>} />
+    <Route path="ebook/:slug" element={<EbookPage products={catalog} onAdd={addToCart}/>} />
     <Route path="connexion" element={<AuthPage/>} />
     <Route path="formation/:slug" element={<CoursePage products={catalog} onAdd={addToCart}/>} />
     <Route path="panier" element={<CartPage cart={cart} products={catalog} setCart={setCart} onPaid={paid}/>} />

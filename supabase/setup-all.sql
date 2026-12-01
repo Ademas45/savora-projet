@@ -234,6 +234,17 @@ grant execute on function public.admin_set_order_status(uuid,text) to authentica
 grant select, insert, update, delete on public.reviews to authenticated;
 grant select on public.reviews to anon;
 
+-- ===== supabase/migrations/20261130000005_free-ebooks-video-access.sql =====
+-- Ebooks gratuits tÃ©lÃ©chargeables, accÃ¨s vidÃ©o complet sÃ©curisÃ©, prix 0 autorisÃ©.
+
+alter table public.products drop constraint if exists products_price_xof_check;
+alter table public.products add constraint products_price_xof_check check (price_xof >= 0);
+
+-- Permettre tÃ©lÃ©chargement public des ebooks gratuits publiÃ©s via signed URL (fonction cÃ´tÃ© serveur utilisera service role),
+-- et lecture des aperÃ§us vidÃ©o dÃ©jÃ  couverte par policy preview.
+
+-- Admin peut lire toutes les commandes y compris cancelled (dÃ©jÃ  couvert par is_admin policies).
+
 -- ===== supabase/seed.sql =====
 -- DonnÃ©es de dÃ©part facultatives : catalogue public, journal et paramÃ¨tres.
 -- Ã€ appliquer aprÃ¨s la migration : supabase db seed (CLI) ou SQL Editor.
