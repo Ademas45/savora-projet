@@ -21,10 +21,13 @@ export function AuthPage() {
 
   useEffect(() => {
     if (auth.loading || !auth.email) return;
-    navigate(isAdminRole(auth.role) ? '/admin/' : '/compte', { replace: true });
-  }, [auth.loading, auth.email, auth.role, navigate]);
+    goTo(auth.role);
+  }, [auth.loading, auth.email, auth.role]);
 
-  const destination = (role: string | null) => isAdminRole(role) ? '/admin/' : '/compte';
+  const goTo = (role: string | null) => {
+    if (isAdminRole(role)) { window.location.assign('/admin/'); return; }
+    navigate('/compte', { replace: true });
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -61,7 +64,7 @@ export function AuthPage() {
         return;
       }
       const { data: profile } = await supabase.from('profiles').select('role').eq('id', data.user.id).maybeSingle();
-      navigate(destination(profile?.role ?? 'customer'), { replace: true });
+      goTo(profile?.role ?? 'customer');
     } finally {
       setBusy(false);
     }
