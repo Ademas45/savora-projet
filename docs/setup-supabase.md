@@ -8,6 +8,7 @@ Aucune clé ni aucun projet n’est fourni dans ce dossier : la création du pro
 - Activer `Authentication → Sign In / Providers → User Signups → Allow new users to sign up = on` pour que les clients puissent créer un compte.
 - La confirmation d’e-mail est désactivée sur le projet actuel pour permettre une connexion immédiate. Elle peut être réactivée plus tard (les clients devront alors confirmer leur adresse).
 - Longueur minimale du mot de passe : 8 caractères.
+- Les administrateurs se connectent depuis `/connexion` : un compte `admin` est redirigé vers `/admin/`, un compte `manager` vers `/admin/` sans accès aux paramètres, un client vers `/compte`.
 
 ## 2. Créer la base de données
 
