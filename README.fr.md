@@ -4,7 +4,7 @@ Le site public historique est conservé. L’application d’administration est 
 
 ## Prérequis et démarrage
 
-Node.js 20+, npm, un projet Supabase et un site Netlify (ou `netlify-cli`). Copier `.env.example` vers `.env.local`, renseigner les valeurs de développement, puis :
+Node.js 22.12+, npm, un projet Supabase et un site Netlify (ou `netlify-cli`). Copier `.env.example` vers `.env.local`, renseigner les valeurs de développement, puis :
 
 ```sh
 npm install

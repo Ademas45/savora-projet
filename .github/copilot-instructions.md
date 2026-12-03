@@ -64,7 +64,7 @@ Markdown structuré, liens vers les ADR et diagrammes associés.
 
 ## Stack technique
 
-- Node.js 22 en CI, Node.js 20+ en local.
+- Node.js 22.12 ou plus récent (local et CI).
 - `npm` avec `package-lock.json` commité.
 - ESLint 9, TypeScript 5.7, Vitest 3.
 - Aucune dépendance dépréciée ne doit être ajoutée ; préférer une alternative maintenue.
