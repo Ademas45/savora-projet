@@ -1,0 +1,14 @@
+# Fichiers binaires : aucune conversion de fin de ligne, aucun diff textuel.
+# Sans ces règles, Git peut convertir les octets LF d'un PDF en CRLF au
+# checkout Windows et invalider sa table xref.
+*.pdf -text -diff
+*.mp4 -text -diff
+*.jpg -text -diff
+*.jpeg -text -diff
+*.png -text -diff
+*.webp -text -diff
+*.ico -text -diff
+*.woff -text -diff
+*.woff2 -text -diff
+*.ttf -text -diff
+*.otf -text -diff

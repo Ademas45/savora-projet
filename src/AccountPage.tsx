@@ -110,6 +110,7 @@ export function CustomerAccountPage({ view = 'overview' }: { view?: 'overview' |
   const changePassword = async (event: FormEvent) => {
     event.preventDefault();
     if (!supabase) return;
+    if (newPassword.length < 12) { setMessage('Le mot de passe doit contenir au moins 12 caractères.'); return; }
     const { error } = await supabase.auth.updateUser({ password: newPassword });
     setMessage(error ? error.message : 'Mot de passe modifié.');
     setNewPassword('');
@@ -164,7 +165,7 @@ export function CustomerAccountPage({ view = 'overview' }: { view?: 'overview' |
         <h2>Informations personnelles</h2>
         <form className="account-form" onSubmit={saveProfile}><label>Nom affiché<input value={displayName} onChange={e => setDisplayName(e.target.value)} placeholder="Votre nom"/></label><button className="button button-primary" type="submit"><Check size={16}/> Enregistrer</button></form>
         <h2>Mot de passe</h2>
-        <form className="account-form" onSubmit={changePassword}><label>Nouveau mot de passe<input type="password" minLength={8} value={newPassword} onChange={e => setNewPassword(e.target.value)} required/></label><button className="button button-outline" type="submit">Modifier le mot de passe</button></form>
+        <form className="account-form" onSubmit={changePassword}><label>Nouveau mot de passe<input type="password" minLength={12} value={newPassword} onChange={e => setNewPassword(e.target.value)} required/></label><button className="button button-outline" type="submit">Modifier le mot de passe</button></form>
       </>}
     </>}
 

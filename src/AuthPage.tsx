@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, LockKeyhole, ShieldCheck, UserPlus, UserRound } from 'lucide-react';
@@ -19,15 +19,15 @@ export function AuthPage() {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const goTo = useCallback((role: string | null) => {
+    if (isAdminRole(role)) { window.location.assign('/admin/'); return; }
+    navigate('/compte', { replace: true });
+  }, [navigate]);
+
   useEffect(() => {
     if (auth.loading || !auth.email) return;
     goTo(auth.role);
-  }, [auth.loading, auth.email, auth.role]);
-
-  const goTo = (role: string | null) => {
-    if (isAdminRole(role)) { window.location.assign('/admin/'); return; }
-    navigate('/compte', { replace: true });
-  };
+  }, [auth.loading, auth.email, auth.role, goTo]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -36,6 +36,10 @@ export function AuthPage() {
     setMessage('');
     try {
       if (mode === 'signup') {
+        if (password.length < 12) {
+          setMessage('Le mot de passe doit contenir au moins 12 caractères.');
+          return;
+        }
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
@@ -88,7 +92,7 @@ export function AuthPage() {
           <label>Téléphone<input autoComplete="tel" type="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="01 90 00 00 00" required/></label>
         </>}
         <label>Adresse e-mail<input autoComplete="username" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="vous@exemple.com" required/></label>
-        <label>Mot de passe<input autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} type="password" minLength={8} value={password} onChange={e => setPassword(e.target.value)} placeholder="8 caractères minimum" required/></label>
+        <label>Mot de passe<input autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} type="password" minLength={12} value={password} onChange={e => setPassword(e.target.value)} placeholder="12 caractères minimum" required/></label>
         {message && <p className="auth-message" role="status">{message}</p>}
         <button className="button button-primary full-button" disabled={busy} type="submit">{busy ? 'Patientez…' : mode === 'signup' ? 'Créer mon compte' : 'Se connecter'} <ArrowRight size={16}/></button>
       </form>

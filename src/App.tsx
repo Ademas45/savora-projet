@@ -1,17 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, NavLink, Outlet, Route, Routes, useLocation, useParams } from 'react-router-dom';
+import { Link, NavLink, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Check, ChevronDown, ChevronRight, CirclePlay,
-  CakeSlice, Clock3, CreditCard, FileText, Filter, GraduationCap, Heart, Home, LockKeyhole, Minus,
+  CakeSlice, CreditCard, FileText, Filter, GraduationCap, Heart, Home, LockKeyhole, Minus,
   Plus, Search, ShoppingBag, ShoppingBasket, ShoppingCart, Star, UserRound, Video,
   Wallet, X,
 } from 'lucide-react';
-import { CartLine, money, Order, photos, previewVideo, Product, ProductType, Review, starterReviews, products as starterProducts, Story } from './data';
+import { CartLine, money, Order, photos, previewVideo, Product, ProductType, Review, products as starterProducts, Story } from './data';
 import { CustomerAccountPage } from './AccountPage';
 import { AuthPage } from './AuthPage';
 import { EbookPage } from './EbookPage';
 import { isAdminRole, useAuthState } from './lib/auth';
+import { cartTotal, setLineQuantity } from './lib/cart';
+import { useMediaSource } from './lib/media';
+import { STORAGE_KEYS, readStored, writeStored } from './lib/storage';
 import { supabase, supabaseConfigured } from './lib/supabase';
 
 const paymentsEnabled = import.meta.env.VITE_PAYMENTS_ENABLED === 'true';
@@ -29,37 +32,9 @@ const mapProduct = (row: PublicProductRow): Product => ({
   assetUrl: row.video_asset_id && !row.preview_video_path ? previewVideo : undefined,
   previewPath: row.preview_video_path || undefined,
   hasFullVideo: Boolean(row.video_asset_path || row.video_asset_id),
-  rating: 4.8,
   badge: row.product_type === 'formation' ? 'Nouveau' : undefined,
 });
 
-const load = <T,>(key: string, fallback: T): T => {
-  try { const saved = localStorage.getItem(key); return saved ? JSON.parse(saved) as T : fallback; }
-  catch { return fallback; }
-};
-
-const openMediaDb = () => new Promise<IDBDatabase>((resolve, reject) => {
-  const request = indexedDB.open('maison-damala-media', 1);
-  request.onupgradeneeded = () => request.result.createObjectStore('media');
-  request.onsuccess = () => resolve(request.result);
-  request.onerror = () => reject(request.error);
-});
-const storeMedia = async (file: Blob) => {
-  const db = await openMediaDb(); const key = `cover-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  await new Promise<void>((resolve, reject) => { const tx = db.transaction('media', 'readwrite'); tx.objectStore('media').put(file, key); tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error); });
-  db.close(); return `idb:${key}`;
-};
-const resolveMedia = async (source: string) => {
-  if (!source.startsWith('idb:')) return source;
-  const db = await openMediaDb();
-  const blob = await new Promise<Blob | undefined>((resolve, reject) => { const request = db.transaction('media', 'readonly').objectStore('media').get(source.slice(4)); request.onsuccess = () => resolve(request.result as Blob | undefined); request.onerror = () => reject(request.error); });
-  db.close(); return blob ? URL.createObjectURL(blob) : '';
-};
-function useMediaSource(source: string) {
-  const [resolved, setResolved] = useState(source);
-  useEffect(() => { let active = true; let created = ''; resolveMedia(source).then(url => { if (!active) { if (url.startsWith('blob:')) URL.revokeObjectURL(url); return; } created = url.startsWith('blob:') ? url : ''; setResolved(url); }).catch(() => setResolved('')); return () => { active = false; if (created) URL.revokeObjectURL(created); }; }, [source]);
-  return resolved;
-}
 
 const SAVORA_LOGO_URL = '/savora-logo.jpg';
 
@@ -107,7 +82,7 @@ function ProductCard({ product, onAdd }: { product: Product; onAdd: (id: string)
   const actionLabel = product.category === 'Formation' ? 'Acheter la formation' : product.category === 'E-book' ? 'Commander / Réserver' : 'Ajouter au panier';
   return <article className="product-card">
     <Link to={destination} className="product-photo"><img src={product.image} alt={product.title} loading="lazy" />{product.badge && <span className="photo-badge">{product.badge}</span>}<span className="photo-arrow"><ArrowUpRight size={16}/></span></Link>
-    <div className="product-details"><span className="eyebrow product-type">{product.category}</span><Link to={destination} className="product-title">{product.title}</Link><div className="product-rating"><span><Star size={13} fill="currentColor"/> {product.rating.toFixed(1)}</span><small>Avis clients</small></div><p className="product-price">{product.priceLabel || (product.price===0 ? 'Gratuit' : money(product.price))}</p>
+    <div className="product-details"><span className="eyebrow product-type">{product.category}</span><Link to={destination} className="product-title">{product.title}</Link><p className="product-price">{product.priceLabel || (product.price===0 ? 'Gratuit' : money(product.price))}</p>
       {isCustomCake
         ? <Link to="/commande-gateau" className="button button-outline add-button"><CakeSlice size={16}/><span>Personnaliser</span></Link>
         : product.category === 'E-book'
@@ -135,7 +110,7 @@ function StoryCard({ story }: { story: Story }) {
   return <article className="story-card"><div className="story-photo">{story.coverType === 'video' ? <video src={cover} muted playsInline preload="metadata"/> : <img src={cover || photos.atelier} alt="" loading="lazy"/>}<span className="story-type">{story.kind === 'Vlog' ? <><CirclePlay size={13}/> VLOG</> : <><FileText size={13}/> ARTICLE</>}</span></div><div className="story-meta"><span>{story.category}</span><span>·</span><span>{story.duration}</span></div><h3>{story.title}</h3><Link to={`/article/${story.slug}`} className="story-read">Lire l’histoire <ArrowRight size={15}/></Link></article>;
 }
 
-function HomePage({ products, stories, reviews, onAdd, onReview }: { products: Product[]; stories: Story[]; reviews: Review[]; onAdd: (id: string) => void; onReview: (rating: number, text: string) => Promise<void> }) {
+function HomePage({ products, stories, reviews, onAdd, onReview }: { products: Product[]; stories: Story[]; reviews: Review[]; onAdd: (id: string) => void; onReview: (rating: number, text: string) => Promise<string> }) {
   const [storyFilter, setStoryFilter] = useState('Toutes');
   const [newsletter, setNewsletter] = useState(false);
   const [reviewText, setReviewText] = useState('');
@@ -155,7 +130,7 @@ function HomePage({ products, stories, reviews, onAdd, onReview }: { products: P
         <div className="hero-actions"><Link to="/commande-gateau" className="button button-primary">Commander un gâteau <ArrowRight size={17}/></Link><Link to="/formations" className="button button-light">Découvrir les formations <ArrowUpRight size={16}/></Link></div>
       </div><div className="hero-image-caption"><span className="caption-line"/><span>Gestes d’atelier · vidéo de démonstration</span></div>
     </section>
-    <section className="home-proof trust-proof"><div><b>1 200+</b><span>clients · chiffre fictif</span></div><i/><div><b>★★★★★ 4,9/5</b><span>avis de démonstration</span></div><i/><div><b>Paiement Mobile Money</b><span>simulation en maquette</span></div><i/><div><b>Livraison à Cotonou</b><span>zones à confirmer</span></div></section>
+    <section className="home-proof trust-proof"><div><b>Paiement Mobile Money</b><span>MTN MoMo · Moov Money</span></div><i/><div><b>Formations à votre rythme</b><span>Accès illimité après achat</span></div><i/><div><b>Livraison à Cotonou</b><span>zones à confirmer</span></div></section>
 
     <section className="content-section gallery-section"><div className="section-heading"><div><span className="eyebrow">SORTIES DE L’ATELIER</span><h2>De belles choses,<br className="mobile-break"/> faites avec patience.</h2></div><Link to="/boutique" className="section-link">Toutes les créations <ArrowRight size={16}/></Link></div>
       <div className="gallery-strip"><div className="gallery-tile tile-large"><img src={photos.display} alt="Vitrine de pâtisseries, photo d’inspiration"/><span>Tartes de saison</span></div><div className="gallery-tile"><img src={photos.croissants} alt="Croissants dorés et feuilletés"/><span>Viennoiseries</span></div><div className="gallery-tile gallery-note"><span className="note-ornament">✳</span><p>Le bon goût,<br/><i>celui du fait-main.</i></p><Link to="/boutique">Voir la boutique <ArrowRight size={15}/></Link></div></div>
@@ -172,14 +147,14 @@ function HomePage({ products, stories, reviews, onAdd, onReview }: { products: P
 
     <section className="chef-band"><img src={photos.portrait} alt="Portrait de pâtissière dans son atelier"/><div className="chef-copy"><span className="eyebrow eyebrow-light">DU SAVOIR-FAIRE, PAS DES SECRETS</span><h2>La pâtisserie<br/>devient plus simple<br/>quand on la partage.</h2><p>Des gestes expliqués sans détour, des recettes mises au point dans notre atelier, et l’envie de vous voir réussir.</p><Link to="/formations" className="button button-light">Découvrir les cours <ArrowRight size={16}/></Link></div><div className="chef-side-note">SAVORA <span>·</span> COTONOU, BÉNIN</div></section>
 
-    <section className="content-section testimonials-section"><div className="section-heading"><div><span className="eyebrow">AVIS CLIENTS</span><h2>La pâtisserie se partage.</h2><p>Des retours qui font plaisir, et votre avis compte aussi.</p></div></div><div className="testimonial-grid">{reviews.map(review => <article className="testimonial-card" key={review.id}><div className="review-avatar" aria-hidden="true">{review.name.slice(0,1).toUpperCase()}</div><div><div className="stars">{'★'.repeat(review.rating)}{'☆'.repeat(5-review.rating)} <small>{review.rating}/5</small></div><p>« {review.text} »</p><b>{review.name}</b></div></article>)}</div>
-      <form className="review-form" onSubmit={async e=>{e.preventDefault();setReviewBusy(true);setReviewMsg('');try{await onReview(reviewRating,reviewText);setReviewText('');setReviewMsg('Merci pour votre avis.');}catch(err){setReviewMsg(err instanceof Error?err.message:'Avis impossible.');}finally{setReviewBusy(false);}}}>
+    <section className="content-section testimonials-section"><div className="section-heading"><div><span className="eyebrow">AVIS CLIENTS</span><h2>La pâtisserie se partage.</h2><p>Les avis sont vérifiés par l’atelier avant publication.</p></div></div>{reviews.length ? <div className="testimonial-grid">{reviews.map(review => <article className="testimonial-card" key={review.id}><div className="review-avatar" aria-hidden="true">{review.name.slice(0,1).toUpperCase()}</div><div><div className="stars">{'★'.repeat(review.rating)}{'☆'.repeat(5-review.rating)} <small>{review.rating}/5</small></div><p>« {review.text} »</p><b>{review.name}</b></div></article>)}</div> : <div className="review-empty"><Star size={20}/><p>Aucun avis publié pour le moment. Votre retour sera examiné avant d’apparaître ici.</p></div>}
+      <form className="review-form" onSubmit={async e=>{e.preventDefault();setReviewBusy(true);setReviewMsg('');try{const confirmation=await onReview(reviewRating,reviewText);setReviewText('');setReviewMsg(confirmation);}catch(err){setReviewMsg(err instanceof Error?err.message:'Avis impossible.');}finally{setReviewBusy(false);}}}>
         <label>Votre note<select value={reviewRating} onChange={e=>setReviewRating(Number(e.target.value))}>{[5,4,3,2,1].map(n=><option key={n} value={n}>{n} étoile{n>1?'s':''}</option>)}</select></label>
         <label className="review-form-full">Votre avis<textarea required minLength={5} maxLength={800} value={reviewText} onChange={e=>setReviewText(e.target.value)} placeholder="Partagez votre expérience…"/></label>
-        <button className="button button-primary" disabled={reviewBusy} type="submit">{reviewBusy?'Envoi…':'Publier mon avis'}</button>{reviewMsg&&<p className="review-msg" role="status">{reviewMsg}</p>}
+        <button className="button button-primary" disabled={reviewBusy} type="submit">{reviewBusy?'Envoi…':'Envoyer mon avis'}</button>{reviewMsg&&<p className="review-msg" role="status">{reviewMsg}</p>}
       </form>
     </section>
-    <section className="content-section offer-section"><div className="offer-copy"><span className="eyebrow">OFFRE DE DÉMONSTRATION</span><h2>Le pack feuilletage,<br/>pour apprendre et pratiquer.</h2><p>Formation vidéo + e-book inclus, réunis à prix découverte.</p><div className="offer-timer"><Clock3 size={16}/> Offre illustrative · <b>02 j 14 h 32 min</b></div><Link to="/formation/pack-feuilletage" className="button button-primary">Découvrir le pack <ArrowRight size={16}/></Link></div><img src={photos.viennoiseries} alt="Viennoiseries de démonstration"/></section>
+    <section className="content-section offer-section"><div className="offer-copy"><span className="eyebrow">OFFRE DE LANCEMENT</span><h2>Le pack feuilletage,<br/>pour apprendre et pratiquer.</h2><p>Formation vidéo + e-book inclus, réunis à prix découverte.</p><Link to="/formation/pack-feuilletage" className="button button-primary">Découvrir le pack <ArrowRight size={16}/></Link></div><img src={photos.viennoiseries} alt="Viennoiseries de démonstration"/></section>
     <section className="content-section reels-section"><div className="section-heading"><div><span className="eyebrow">COULISSES · VIDÉO DE DÉMONSTRATION</span><h2>Un geste après l’autre.</h2></div></div><div className="reel-card"><video src={previewVideo} poster={photos.atelier} muted loop autoPlay playsInline controls aria-label="Les mains déposent des croissants sur une plaque"/><div><span className="eyebrow">LE GESTE DU JOUR</span><h3>Avant le four, chaque croissant trouve sa place.</h3><p>Clip de démonstration de l’atelier.</p></div></div></section>
     <section className="newsletter-section"><div><span className="eyebrow eyebrow-light">UNE RECETTE POUR VOTRE PROCHAINE FOURNÉE</span><h2>Un peu de douceur dans votre boîte mail.</h2><p>Recevez une recette gratuite et les nouveautés de l’atelier.</p></div><form onSubmit={event=>{event.preventDefault();setNewsletter(true)}}><input type="email" required placeholder="Votre adresse e-mail" aria-label="Votre adresse e-mail"/><button className="button button-light">{newsletter?'Inscription enregistrée':'Recevoir la recette'} <ArrowRight size={16}/></button>{newsletter&&<small role="status">Inscription de démonstration enregistrée sur cet appareil.</small>}</form></section>
     <section className="content-section journal-section"><div className="section-heading journal-heading"><div><span className="eyebrow">LES CARNETS DE L’ATELIER</span><h2>Vlog et articles</h2><p>Petites astuces, gestes filmés et nouvelles de l’atelier.</p></div><Link to="/journal" className="section-link">Voir le journal <ArrowRight size={16}/></Link></div>
@@ -209,12 +184,23 @@ function ShopPage({ products, onAdd, initialFilter }: { products: Product[]; onA
 
 function CoursePage({ products, onAdd }: { products: Product[]; onAdd: (id: string) => void }) {
   const { slug } = useParams();
-  const product = products.find(item => item.slug === slug) || products.find(item => item.category === 'Formation')!;
+  const product = products.find(item => item.slug === slug) ?? products.find(item => item.category === 'Formation');
   const [saved, setSaved] = useState(false);
   const [videoBusy, setVideoBusy] = useState(false);
   const [videoMsg, setVideoMsg] = useState('');
   const [fullVideoUrl, setFullVideoUrl] = useState('');
-  const previewSrc = product.previewPath ? supabase?.storage.from('course-videos-private').getPublicUrl(product.previewPath).data.publicUrl : (product.assetUrl || previewVideo);
+  const [previewUrl, setPreviewUrl] = useState('');
+  useEffect(() => {
+    let active = true;
+    setPreviewUrl('');
+    if (!supabase || !product?.previewPath) return;
+    void supabase.storage.from('course-videos-private').createSignedUrl(product.previewPath, 3600)
+      .then(({ data }) => { if (active && data?.signedUrl) setPreviewUrl(data.signedUrl); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [product?.previewPath]);
+  if (!product) return <div className="page-content empty-state"><h1>Formation introuvable.</h1><Link to="/formations" className="button button-primary">Voir les formations</Link></div>;
+  const previewSrc = previewUrl || product.assetUrl || previewVideo;
   const isFree = (product.price ?? 0) === 0;
   const loadFullVideo = async (download = false) => {
     if (!supabase) { setVideoMsg('Connexion requise pour la vidéo complète.'); return; }
@@ -241,7 +227,7 @@ function CoursePage({ products, onAdd }: { products: Product[]; onAdd: (id: stri
       <div className="course-title-row"><div><span className="eyebrow">SAVORA · FORMATION CULINAIRE EN LIGNE</span><h1>{product.title}</h1><p className="course-subtitle">Apprenez les bons gestes depuis chez vous, avec les conseils de notre atelier.</p></div><button className={`icon-action ${saved ? 'saved' : ''}`} onClick={() => setSaved(!saved)} aria-label={saved ? 'Retiré des favoris' : 'Ajouter aux favoris'}><Heart size={20} fill={saved ? 'currentColor' : 'none'}/></button></div>
       <div className="course-facts"><span><Video size={16}/> 8 leçons vidéo</span><i/><span><BookOpen size={16}/> Accès à vie</span><i/><span><UserRound size={16}/> Tous niveaux</span></div>
       <section className="learn-card"><span className="eyebrow">PROGRAMME · 8 LEÇONS</span><h2>Ce que vous allez apprendre</h2><div className="curriculum-list"><span>01 · Préparer la détrempe</span><span>02 · Beurrer et réaliser les tours</span><span>03 · Repos et maîtrise des températures</span><span>04 · Façonnage, pousse et cuisson</span></div><div className="learn-list"><span><Check size={17}/> Préparer une détrempe bien équilibrée</span><span><Check size={17}/> Réussir le tourage et les temps de repos</span><span><Check size={17}/> Façonner des pièces régulières</span><span><Check size={17}/> Choisir la bonne température de cuisson</span></div></section>
-      <section className="course-review-note"><span className="eyebrow">RETOURS ILLUSTRATIFS</span><p>Les avis associés aux formations dans cette maquette sont des exemples non vérifiés.</p></section><div className="included-card"><div className="included-icon"><BookOpen size={20}/></div><div><span className="eyebrow">BONUS INCLUS</span><b>Le carnet de recettes en PDF</b><p>Les grammages, les étapes et les notes utiles, à garder sous la main.</p></div><span className="included-free">OFFERT</span></div>
+      <div className="included-card"><div className="included-icon"><BookOpen size={20}/></div><div><span className="eyebrow">BONUS INCLUS</span><b>Le carnet de recettes en PDF</b><p>Les grammages, les étapes et les notes utiles, à garder sous la main.</p></div><span className="included-free">OFFERT</span></div>
     </div>
     <aside className="course-aside"><div className="course-purchase"><span className="eyebrow">{isFree ? 'GRATUIT' : 'ACCÈS ILLIMITÉ'}</span><div className="course-price">{isFree ? '0 FCFA' : money(product.price)}</div><span className="price-detail">{isFree ? 'Connexion requise · accès formation' : 'Paiement unique · accès à vie'}</span>
       {!fullVideoUrl ? <button className="button button-primary full-button" onClick={() => void loadFullVideo(false)} disabled={videoBusy}><CirclePlay size={16}/> {videoBusy ? 'Chargement…' : 'Voir la vidéo complète'}</button> : <button className="button button-primary full-button" onClick={() => void loadFullVideo(true)} disabled={videoBusy}><ArrowDown size={16}/> {videoBusy ? 'Préparation…' : 'Télécharger la vidéo'}</button>}
@@ -274,8 +260,8 @@ function CartPage({ cart, products, setCart, onPaid }: { cart: CartLine[]; produ
     return () => { alive = false; data.subscription.unsubscribe(); };
   }, []);
   const lines = cart.map(line => ({ ...line, product: products.find(product => product.id === line.productId) })).filter(line => line.product) as (CartLine & { product: Product })[];
-  const total = lines.reduce((sum, line) => sum + line.product.price * line.quantity, 0);
-  const updateQuantity = (id: string, quantity: number) => setCart(quantity < 1 ? cart.filter(line => line.productId !== id) : cart.map(line => line.productId === id ? { ...line, quantity } : line));
+  const total = cartTotal(cart, products);
+  const updateQuantity = (id: string, quantity: number) => setCart(setLineQuantity(cart, id, quantity));
   const pay = async (event: FormEvent) => {
     event.preventDefault();
     if (!lines.length) { setMessage('Ajoutez d’abord une création à votre panier.'); return; }
@@ -302,6 +288,7 @@ function CartPage({ cart, products, setCart, onPaid }: { cart: CartLine[]; produ
           });
           const result = await response.json().catch(() => ({}));
           if (!response.ok || !result.paymentUrl) throw new Error(result.error || 'Paiement indisponible.');
+          if (result.orderId) sessionStorage.setItem('savora-pending-order', String(result.orderId));
           window.location.assign(result.paymentUrl);
           return;
         }
@@ -347,27 +334,65 @@ function CartPage({ cart, products, setCart, onPaid }: { cart: CartLine[]; produ
   </div>;
 }
 
-function downloadGuide(url: string) {
-  const anchor = document.createElement('a'); anchor.href = url; anchor.download = ''; anchor.rel = 'noopener'; anchor.click();
+function PaymentReturnPage({ onConfirmed }: { onConfirmed: () => void }) {
+  const [params] = useSearchParams();
+  const [state, setState] = useState<'checking'|'paid'|'pending'|'failed'|'unavailable'>('checking');
+  const [detail, setDetail] = useState('Nous vérifions la confirmation auprès du serveur.');
+  const orderId = useMemo(() => params.get('order') || sessionStorage.getItem('savora-pending-order') || '', [params]);
+  useEffect(() => {
+    if (!orderId) { setState('unavailable'); setDetail('Référence de commande absente. Consultez « Mes achats » pour vérifier votre commande.'); return; }
+    if (!supabase) { setState('unavailable'); setDetail('La vérification du paiement nécessite la configuration Supabase.'); return; }
+    const client = supabase;
+    let alive = true;
+    let timer = 0;
+    let attempts = 0;
+    const check = async () => {
+      const { data: session } = await client.auth.getSession();
+      if (!alive) return;
+      if (!session.session) { setState('unavailable'); setDetail('Reconnectez-vous pour vérifier cette commande.'); return; }
+      const { data: order, error } = await client.from('orders').select('status').eq('id', orderId).maybeSingle();
+      if (!alive) return;
+      if (error || !order) { setState('unavailable'); setDetail('Commande introuvable ou accès non autorisé.'); return; }
+      if (order.status === 'paid') {
+        sessionStorage.removeItem('savora-pending-order');
+        setState('paid');
+        setDetail('Votre paiement est confirmé et vos contenus sont débloqués.');
+        onConfirmed();
+        return;
+      }
+      if (order.status === 'failed' || order.status === 'cancelled') {
+        setState('failed');
+        setDetail('Le paiement n’a pas abouti. Aucun montant n’a été débité.');
+        return;
+      }
+      attempts += 1;
+      if (attempts >= 12) { setState('pending'); setDetail('Le paiement est encore en attente de confirmation. Vérifiez « Mes achats » dans quelques minutes.'); return; }
+      setDetail(`Paiement en cours de vérification… (${attempts}/12)`);
+      timer = window.setTimeout(() => { void check(); }, 5000);
+    };
+    void check();
+    return () => { alive = false; window.clearTimeout(timer); };
+  }, [orderId, onConfirmed]);
+  const title = state === 'paid' ? 'Paiement confirmé.' : state === 'failed' ? 'Paiement non abouti.' : state === 'unavailable' ? 'Vérification impossible.' : state === 'pending' ? 'Confirmation en attente.' : 'Vérification du paiement…';
+  return <div className="page-content checkout-page"><div className="payment-success" role="status" aria-live="polite"><span className="success-mark">{state === 'paid' ? <Check size={30}/> : <LockKeyhole size={30}/>}</span><span className="eyebrow">RETOUR DE PAIEMENT</span><h1>{title}</h1><p>{detail}</p>{state !== 'paid' && <p className="payment-hint">Référence : {orderId || 'non fournie'}</p>}<div className="hero-actions"><Link to="/achats" className="button button-primary">Voir mes achats <ArrowRight size={16}/></Link><Link to="/boutique" className="button button-outline">Retour à la boutique</Link></div></div></div>;
 }
-
 
 export default function App() {
   const auth = useAuthState();
-  const [catalog, setCatalog] = useState<Product[]>(() => load('damala-products', starterProducts));
-  const [cart, setCart] = useState<CartLine[]>(() => load('damala-cart', []));
-  const [orders, setOrders] = useState<Order[]>(() => load('damala-orders', []));
-  const [stories, setStories] = useState<Story[]>(() => load('damala-stories', [
+  const [catalog, setCatalog] = useState<Product[]>(() => readStored(STORAGE_KEYS.products, starterProducts, 'damala-products'));
+  const [cart, setCart] = useState<CartLine[]>(() => readStored(STORAGE_KEYS.cart, [], 'damala-cart'));
+  const [orders, setOrders] = useState<Order[]>(() => readStored(STORAGE_KEYS.orders, [], 'damala-orders'));
+  const [stories] = useState<Story[]>(() => readStored(STORAGE_KEYS.stories, [
     { id:'demo-feuilletage', slug:'secret-feuilletage', kind:'Article', title:'Le secret d’un feuilletage bien croustillant', category:'Technique', content:'Le secret d’un feuilletage réussi tient à la régularité des gestes, au repos de la pâte et à une température maîtrisée. Travaillez une détrempe froide et laissez-la reposer entre chaque tour.', cover:photos.viennoiseries, coverType:'image', duration:'5 min de lecture', status:'Publié', createdAt:'2026-01-01' },
     { id:'demo-tartes', slug:'fruits-de-saison', kind:'Article', title:'Des fruits de saison, de belles tartes toute l’année', category:'Conseils', content:'Choisissez des fruits mûrs mais fermes, une pâte bien cuite et une crème légère pour faire évoluer vos tartes au fil des saisons.', cover:photos.tart, coverType:'image', duration:'4 min de lecture', status:'Publié', createdAt:'2026-01-02' },
     { id:'demo-atelier', slug:'matinee-atelier-cotonou', kind:'Vlog', title:'Une matinée dans notre atelier à Cotonou', category:'Coulisses', content:'Un aperçu des gestes du matin dans notre atelier de Cotonou.', cover:photos.atelier, coverType:'image', duration:'6 min', status:'Publié', createdAt:'2026-01-03' },
-  ]));
-  const [reviews, setReviews] = useState<Review[]>(starterReviews);
+  ], 'damala-stories'));
+  const [reviews, setReviews] = useState<Review[]>([]);
   const [toast, setToast] = useState('');
-  useEffect(() => { localStorage.setItem('damala-products', JSON.stringify(catalog)); }, [catalog]);
-  useEffect(() => { localStorage.setItem('damala-cart', JSON.stringify(cart)); }, [cart]);
-  useEffect(() => { localStorage.setItem('damala-orders', JSON.stringify(orders)); }, [orders]);
-  useEffect(() => { localStorage.setItem('damala-stories', JSON.stringify(stories)); }, [stories]);
+  useEffect(() => { writeStored(STORAGE_KEYS.products, catalog); }, [catalog]);
+  useEffect(() => { writeStored(STORAGE_KEYS.cart, cart); }, [cart]);
+  useEffect(() => { writeStored(STORAGE_KEYS.orders, orders); }, [orders]);
+  useEffect(() => { writeStored(STORAGE_KEYS.stories, stories); }, [stories]);
   useEffect(() => {
     if (!supabase) return;
     let alive = true;
@@ -393,15 +418,16 @@ export default function App() {
   const showToast = (message: string) => { setToast(message); window.setTimeout(() => setToast(''), 2800); };
   const addToCart = (id: string) => { const product = catalog.find(item => item.id === id); if (!product) return; setCart(current => current.some(line => line.productId === id) ? current.map(line => line.productId === id ? { ...line, quantity: line.quantity + 1 } : line) : [...current, { productId: id, quantity: 1 }]); showToast(`${product.title} ajouté au panier`); };
   const submitReview = async (rating:number, text:string) => {
-    if (!supabase) { setReviews(r=>[{id:crypto.randomUUID(),name:'Client',rating,text},...r]); return; }
+    if (!supabase) throw new Error('Mode démonstration : les avis ne peuvent pas être enregistrés sans base de données.');
     const { data } = await supabase.auth.getSession();
     if (!data.session) throw new Error('Connectez-vous pour laisser un avis.');
     const name = data.session.user.user_metadata?.display_name || data.session.user.email?.split('@')[0] || 'Client';
-    const { error } = await supabase.from('reviews').insert({ customer_id:data.session.user.id, customer_name:name, rating, message:text.trim(), status:'published' });
+    const { error } = await supabase.from('reviews').insert({ customer_id:data.session.user.id, customer_name:name, rating, message:text.trim(), status:'pending' });
     if (error) throw new Error(error.message);
-    setReviews(r=>[{id:crypto.randomUUID(),name,rating,text:text.trim()},...r]);
+    return 'Merci. Votre avis sera publié après vérification par l’atelier.';
   };
   const paid = (order: Order) => { setOrders(current => [order, ...current]); setCart([]); };
+  const confirmPayment = useCallback(() => setCart([]), []);
   return <><Routes><Route element={<Frame count={count} email={auth.email} role={auth.role}/>}>
     <Route index element={<HomePage products={catalog} stories={stories} reviews={reviews} onAdd={addToCart} onReview={submitReview}/>} />
     <Route path="commande-gateau" element={<CakeOrderPage/>} />
@@ -412,6 +438,7 @@ export default function App() {
     <Route path="connexion" element={<AuthPage/>} />
     <Route path="formation/:slug" element={<CoursePage products={catalog} onAdd={addToCart}/>} />
     <Route path="panier" element={<CartPage cart={cart} products={catalog} setCart={setCart} onPaid={paid}/>} />
+    <Route path="paiement/retour" element={<PaymentReturnPage onConfirmed={confirmPayment}/>} />
     <Route path="achats" element={<CustomerAccountPage view="purchases"/>} />
     <Route path="compte" element={<CustomerAccountPage/>} />
     <Route path="article/:slug" element={<ArticleRoute stories={stories}/>} />

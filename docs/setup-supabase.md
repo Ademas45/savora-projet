@@ -7,12 +7,12 @@ Aucune clé ni aucun projet n’est fourni dans ce dossier : la création du pro
 - Créer un projet sur https://supabase.com/dashboard (région proche du Bénin, mot de passe DB conservé hors du dépôt).
 - Activer `Authentication → Sign In / Providers → User Signups → Allow new users to sign up = on` pour que les clients puissent créer un compte.
 - La confirmation d’e-mail est désactivée sur le projet actuel pour permettre une connexion immédiate. Elle peut être réactivée plus tard (les clients devront alors confirmer leur adresse).
-- Longueur minimale du mot de passe : 8 caractères.
+- Longueur minimale du mot de passe : 12 caractères (appliquée dans l’application et à recommander dans Supabase Auth).
 - Les administrateurs se connectent depuis `/connexion` : un compte `admin` est redirigé vers `/admin/`, un compte `manager` vers `/admin/` sans accès aux paramètres, un client vers `/compte`.
 
 ## 2. Créer la base de données
 
-Le plus simple : coller tout `supabase/setup-all.sql` dans le SQL Editor et exécuter une seule fois (migrations + données de départ).
+Le plus simple : coller tout `supabase/setup-all.sql` dans le SQL Editor et exécuter une seule fois (migrations + données de départ). Ce fichier est généré : après toute modification d’une migration ou du seed, exécuter `node scripts/build-setup-all.mjs` et committer le résultat.
 
 Ou exécuter séparément, dans cet ordre :
 
@@ -20,7 +20,11 @@ Ou exécuter séparément, dans cet ordre :
 2. `supabase/migrations/20261130000000_client-space.sql` — suivi des leçons, progression et fonction `get_course_progress` de l’espace client.
 3. `supabase/migrations/20261130000001_grants.sql` — privilèges PostgreSQL `anon` / `authenticated` / `service_role` nécessaires en plus des politiques RLS.
 4. `supabase/migrations/20261130000002_client-signup.sql` — fiche client, commandes en attente et fonction `create_client_order`.
-5. `supabase/seed.sql` — catégories, catalogue publié, leçons, articles et paramètres (facultatif mais recommandé).
+5. `supabase/migrations/20261130000003_admin-roles.sql` — rôles `admin` et `manager`.
+6. `supabase/migrations/20261130000004_reviews-video-orders.sql` — avis, vidéos privées et gestion des commandes.
+7. `supabase/migrations/20261130000005_free-ebooks-video-access.sql` — prix zéro et accès aux contenus offerts.
+8. `supabase/migrations/20261203000000_audit-hardening.sql` — modération obligatoire des avis et politiques de stockage clarifiées.
+9. `supabase/seed.sql` — catégories, catalogue publié, leçons, articles et paramètres (facultatif mais recommandé).
 
 Alternative en local (Docker nécessaire) :
 
@@ -38,14 +42,14 @@ Copier `.env.example` vers `.env.local` puis remplir :
 - `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY` (clé **anon** uniquement, jamais la service-role).
 - `VITE_PAYMENTS_ENABLED=false` tant que FedaPay n’est pas configuré, puis `true` pour activer la redirection de paiement.
 - `SUPABASE_URL` et `SUPABASE_SERVICE_ROLE_KEY` pour les fonctions Netlify.
-- `SITE_URL=http://localhost:3000` en développement.
+- `SITE_URL=https://votre-site.netlify.app` : sert à construire l’URL de retour FedaPay `/paiement/retour`. À défaut, Netlify fournit `URL` automatiquement.
 - `FEDAPAY_*` et `CF_*` si les paiements et les vidéos protégées sont activés.
 
 Redémarrer `npm run dev` après modification du `.env.local`.
 
 ## 4. Créer le premier administrateur
 
-Renseigner temporairement `FIRST_ADMIN_EMAIL` et `FIRST_ADMIN_PASSWORD` (8 caractères minimum), puis :
+Renseigner temporairement `FIRST_ADMIN_EMAIL` et `FIRST_ADMIN_PASSWORD` (12 caractères minimum), puis :
 
 ```sh
 node --env-file=.env.local scripts/create-first-admin.mjs
@@ -55,8 +59,10 @@ Supprimer ensuite ces deux variables du `.env.local`. La connexion se fait sur *
 
 ## 5. Commandes et paiement
 
-- Sans compte connecté : le panier crée une **commande de démonstration** dans `localStorage` (`damala-orders`), visible dans `Mes achats`. Aucun paiement réel, aucun accès débloqué.
+- Sans compte connecté : le panier crée une **commande de démonstration** dans `localStorage` (`savora-orders`, avec migration automatique depuis l’ancienne clé `damala-orders`), visible dans `Mes achats`. Aucun paiement réel, aucun accès débloqué.
 - Avec un compte client connecté et `VITE_PAYMENTS_ENABLED=false` : `Valider la commande` crée une **commande réelle en attente** dans Supabase via `create_client_order` (prix relus côté base). Elle apparaît dans `Mes commandes` et dans l’onglet **Commandes** de l’administration. Aucun accès à une formation ou un e-book tant que le paiement n’est pas confirmé.
-- Avec `VITE_PAYMENTS_ENABLED=true` et les clés `FEDAPAY_*` renseignées : le bouton redirige vers **FedaPay** via `/.netlify/functions/create-payment`. Le webhook `/.netlify/functions/fedapay-webhook` confirme la commande et crée les accès via `mark_order_paid`.
+- Avec `VITE_PAYMENTS_ENABLED=true` et les clés `FEDAPAY_*` renseignées : le bouton redirige vers **FedaPay** via `/.netlify/functions/create-payment`. FedaPay renvoie ensuite le client vers `/paiement/retour?order=…`, qui vérifie le statut de la commande et vide le panier une fois le paiement confirmé. Le webhook `/.netlify/functions/fedapay-webhook` confirme la commande et crée les accès via `mark_order_paid`.
+- Les avis clients sont créés avec le statut `pending` et doivent être publiés depuis `Administration → Avis`.
+- Le guide gratuit dispose de son propre PDF (`supabase/seed-assets/ebooks/guide-bases-patisserie.pdf`, généré par `node scripts/build-free-guide.mjs`). Les PDF payants ne sont pas versionnés : les placer localement dans `supabase/seed-assets/ebooks/` avant d’exécuter `scripts/seed-content.mjs`.
 
 Pour tester les fonctions localement : `netlify dev` (ou `npx netlify dev`) plutôt que `npm run dev`, afin que `/.netlify/functions/*` soit servi.

@@ -1,0 +1,29 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "fix/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run test:run
+      - run: npm run build
+      - run: node scripts/check-text-integrity.mjs
+      - name: Vérifier que setup-all.sql est à jour
+        run: |
+          node scripts/build-setup-all.mjs
+          git diff --exit-code supabase/setup-all.sql

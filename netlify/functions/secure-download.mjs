@@ -8,9 +8,9 @@ export default async(event)=>{
   const {data:p,error:pe}=await c.from('products').select('id,product_type,price_xof,status,ebook_asset_path').eq('id',id).maybeSingle();
   if(pe||!p||p.product_type!=='ebook'||p.status!=='published'||!p.ebook_asset_path)return reply(404,{error:'Fichier absent'});
   const isFree=Number(p.price_xof)===0;
+  const u=await userFrom(event,c);
+  if(!u)return reply(401,{error:'Connexion requise'});
   if(!isFree){
-    const u=await userFrom(event,c);
-    if(!u)return reply(401,{error:'Connexion requise'});
     const {data:e}=await c.from('user_entitlements').select('order_id').eq('customer_id',u.id).eq('product_id',id).maybeSingle();
     if(!e)return reply(403,{error:'Achat confirmé requis'});
     const {data:o}=await c.from('orders').select('status').eq('id',e.order_id).eq('customer_id',u.id).maybeSingle();
