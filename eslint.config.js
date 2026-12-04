@@ -5,7 +5,8 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist', 'node_modules', 'supabase', 'coverage'] },
+  // .github contient les assets d’agents et de gouvernance DRX, pas le code applicatif.
+  { ignores: ['dist', 'node_modules', 'supabase', 'coverage', '.github'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
