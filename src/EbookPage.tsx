@@ -22,9 +22,14 @@ export function EbookPage({ products, onAdd }: { products: Product[]; onAdd: (id
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (data.session?.access_token) headers.Authorization = `Bearer ${data.session.access_token}`;
       const res = await fetch('/.netlify/functions/secure-download', { method: 'POST', headers, body: JSON.stringify({ productId: product.id }) });
-      const out = await res.json().catch(() => ({}));
-      if (!res.ok || !out.url) throw new Error(out.error || 'Téléchargement indisponible.');
-      const fileRes = await fetch(out.url);
+      const out: { url?: string; error?: string } | null = await res.json().catch(() => null);
+      const downloadUrl = out?.url;
+      if (!res.ok || !downloadUrl) {
+        throw new Error(out?.error || (res.status === 404
+          ? 'Le service de téléchargement n’est pas disponible sur ce serveur.'
+          : 'Téléchargement indisponible.'));
+      }
+      const fileRes = await fetch(downloadUrl);
       if (!fileRes.ok) throw new Error('Téléchargement indisponible.');
       const blob = await fileRes.blob();
       const url = URL.createObjectURL(blob);

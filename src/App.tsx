@@ -216,12 +216,18 @@ function CoursePage({ products, onAdd }: { products: Product[]; onAdd: (id: stri
     try {
       const { data } = await supabase.auth.getSession();
       const res = await fetch(`/.netlify/functions/secure-video?product_id=${encodeURIComponent(product.id)}`, { headers: data.session?.access_token ? { Authorization: `Bearer ${data.session.access_token}` } : {} });
-      const out = await res.json().catch(() => ({}));
-      if (!res.ok || !(out.videoUrl || out.playerUrl)) throw new Error(out.error || 'Vidéo indisponible.');
-      if (out.playerUrl) { window.open(out.playerUrl, '_blank', 'noopener'); return; }
-      setFullVideoUrl(out.videoUrl);
+      const out: { videoUrl?: string; playerUrl?: string; error?: string } | null = await res.json().catch(() => null);
+      if (!res.ok) {
+        throw new Error(out?.error || (res.status === 404
+          ? 'Le service vidéo n’est pas disponible sur ce serveur.'
+          : 'Vidéo indisponible.'));
+      }
+      if (out?.playerUrl) { window.open(out.playerUrl, '_blank', 'noopener'); return; }
+      const videoUrl = out?.videoUrl;
+      if (!videoUrl) throw new Error(out?.error || 'Vidéo indisponible.');
+      setFullVideoUrl(videoUrl);
       if (download) {
-        const fileRes = await fetch(out.videoUrl);
+        const fileRes = await fetch(videoUrl);
         const blob = await fileRes.blob();
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a'); a.href = url; a.download = `${product.slug || 'formation'}.mp4`;

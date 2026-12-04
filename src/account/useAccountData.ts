@@ -200,10 +200,15 @@ export function useAccountData(): AccountData {
       },
       body: JSON.stringify({ productId }),
     });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok || !payload.url) return payload.error || 'Le lien sécurisé est momentanément indisponible.';
+    const payload: { url?: string; error?: string } | null = await response.json().catch(() => null);
+    const downloadUrl = payload?.url;
+    if (!response.ok || !downloadUrl) {
+      return payload?.error || (response.status === 404
+        ? 'Le service de téléchargement n’est pas disponible sur ce serveur.'
+        : 'Le lien sécurisé est momentanément indisponible.');
+    }
     try {
-      const fileResponse = await fetch(payload.url);
+      const fileResponse = await fetch(downloadUrl);
       const blob = await fileResponse.blob();
       const objectUrl = URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -214,7 +219,7 @@ export function useAccountData(): AccountData {
       link.remove();
       URL.revokeObjectURL(objectUrl);
     } catch {
-      window.location.assign(payload.url);
+      window.location.assign(downloadUrl);
     }
     return null;
   }, []);

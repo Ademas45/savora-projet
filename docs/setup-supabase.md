@@ -58,7 +58,7 @@ Renseigner temporairement `FIRST_ADMIN_EMAIL` et `FIRST_ADMIN_PASSWORD` (8 carac
 node --env-file=.env.local scripts/create-first-admin.mjs
 ```
 
-Supprimer ensuite ces deux variables du `.env.local`. La connexion se fait sur **http://localhost:3000/admin/**. Les administrateurs suivants sont invités depuis l’onglet `Paramètres → Inviter un administrateur` (la fonction Netlify `invite-admin` doit être servie via `netlify dev`).
+Supprimer ensuite ces deux variables du `.env.local`. La connexion se fait sur **http://localhost:3000/admin/**. Les administrateurs suivants sont invités depuis l’onglet `Paramètres → Inviter un administrateur` (la fonction Netlify `invite-admin` est servie par `npm run dev` via le middleware Vite).
 
 ## 5. Commandes et paiement
 
@@ -68,4 +68,4 @@ Supprimer ensuite ces deux variables du `.env.local`. La connexion se fait sur *
 - Les avis clients sont créés avec le statut `pending` et doivent être publiés depuis `Administration → Avis`.
 - Le guide gratuit dispose de son propre PDF (`supabase/seed-assets/ebooks/guide-bases-patisserie.pdf`, généré par `node scripts/build-free-guide.mjs`). Les PDF payants ne sont pas versionnés : les placer localement dans `supabase/seed-assets/ebooks/` avant d’exécuter `scripts/seed-content.mjs`.
 
-Pour tester les fonctions localement : `netlify dev` (ou `npx netlify dev`) plutôt que `npm run dev`, afin que `/.netlify/functions/*` soit servi.
+En développement, `npm run dev` sert aussi `/.netlify/functions/*` : un middleware Vite exécute les fonctions avec les variables serveur de `.env.local`, sans exposer ces clés au navigateur. `netlify dev` reste possible si vous préférez le runtime Netlify complet.
