@@ -24,12 +24,20 @@ create index if not exists reviews_status_created_idx on public.reviews(status, 
 
 -- 5. La politique de lecture des e-books est réservée aux administrateurs malgré
 --    son ancien nom : on la renomme pour que le nom reflète le comportement.
+--    Sur Supabase hébergé, storage.objects appartient à supabase_storage_admin :
+--    le rôle postgres ne peut pas la renommer. Le renommage est alors ignoré,
+--    la politique garde son ancien nom mais son comportement reste inchangé.
 do $$
 begin
   if exists (
     select 1 from pg_policies
     where schemaname='storage' and tablename='objects' and policyname='ebook_owner_read'
   ) then
-    alter policy ebook_owner_read on storage.objects rename to ebook_admin_read;
+    begin
+      alter policy ebook_owner_read on storage.objects rename to ebook_admin_read;
+    exception
+      when insufficient_privilege then
+        raise notice 'ebook_owner_read non renommée : rôle non propriétaire de storage.objects';
+    end;
   end if;
 end $$;
