@@ -7,7 +7,7 @@ Aucune clé ni aucun projet n’est fourni dans ce dossier : la création du pro
 - Créer un projet sur https://supabase.com/dashboard (région proche du Bénin, mot de passe DB conservé hors du dépôt).
 - Activer `Authentication → Sign In / Providers → User Signups → Allow new users to sign up = on` pour que les clients puissent créer un compte.
 - La confirmation d’e-mail est désactivée sur le projet actuel pour permettre une connexion immédiate. Elle peut être réactivée plus tard (les clients devront alors confirmer leur adresse).
-- Longueur minimale du mot de passe : 12 caractères (appliquée dans l’application et à recommander dans Supabase Auth).
+- Longueur minimale du mot de passe : 8 caractères (appliquée dans l’application). Dans Supabase Auth, régler la longueur minimale sur 8, retirer les exigences de composition et activer la protection contre les mots de passe compromis (HaveIBeenPwned, selon l’offre Supabase) : c’est ce qui rend le 8 acceptable.
 - Les administrateurs se connectent depuis `/connexion` : un compte `admin` est redirigé vers `/admin/`, un compte `manager` vers `/admin/` sans accès aux paramètres, un client vers `/compte`.
 
 ## 2. Créer la base de données
@@ -52,7 +52,7 @@ Redémarrer `npm run dev` après modification du `.env.local`.
 
 ## 4. Créer le premier administrateur
 
-Renseigner temporairement `FIRST_ADMIN_EMAIL` et `FIRST_ADMIN_PASSWORD` (12 caractères minimum), puis :
+Renseigner temporairement `FIRST_ADMIN_EMAIL` et `FIRST_ADMIN_PASSWORD` (8 caractères minimum), puis :
 
 ```sh
 node --env-file=.env.local scripts/create-first-admin.mjs

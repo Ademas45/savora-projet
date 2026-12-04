@@ -21,7 +21,7 @@ Les clients peuvent créer un compte et se connecter depuis « Compte ». Connec
 2. Le détail est dans [docs/setup-supabase.md](docs/setup-supabase.md).
 3. Dans les paramètres Auth, désactiver les inscriptions publiques et activer les protections de mot de passe, confirmation d’adresse et durée de session adaptées.
 4. Copier les clés publiques dans `VITE_SUPABASE_URL` et `VITE_SUPABASE_ANON_KEY`. Ne jamais mettre la clé service-role dans une variable `VITE_`.
-5. Pour le premier administrateur uniquement, définir `FIRST_ADMIN_EMAIL`, `FIRST_ADMIN_PASSWORD` (12 caractères minimum) et exécuter `node scripts/create-first-admin.mjs` avec la clé de service-role dans un terminal privé. Supprimer les variables d’amorçage après usage. Les invitations suivantes passent par la fonction réservée aux admins.
+5. Pour le premier administrateur uniquement, définir `FIRST_ADMIN_EMAIL`, `FIRST_ADMIN_PASSWORD` (8 caractères minimum) et exécuter `node scripts/create-first-admin.mjs` avec la clé de service-role dans un terminal privé. Supprimer les variables d’amorçage après usage. Les invitations suivantes passent par la fonction réservée aux admins.
 
 Les RLS filtrent les brouillons du public et limitent les données client à leur propriétaire. Les PDF restent dans le bucket privé `ebooks-private`; le seul accès applicatif est une URL signée de courte durée délivrée après connexion, puis vérification de la commande payée et de l’entitlement pour les contenus payants. Le guide gratuit possède son propre PDF distinct ; les PDF vendus ne sont plus versionnés dans Git (voir `.gitignore`) et doivent être placés localement avant un seed. Les médias du dossier `public/photos` sont des assets publics du site, pas les fichiers d’e-books.
 

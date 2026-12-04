@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Order } from '../data';
+import { PASSWORD_MINIMUM_MESSAGE, isPasswordLongEnough } from '../lib/password';
 import { slugify } from '../lib/slug';
 import { supabase, supabaseConfigured } from '../lib/supabase';
 import { readDemoOrders } from './accountUtils';
@@ -44,8 +45,6 @@ export type AccountData = {
   downloadItem: (productId: string, title: string) => Promise<string | null>;
   signOut: () => Promise<void>;
 };
-
-const MINIMUM_PASSWORD_LENGTH = 12;
 
 /**
  * Charge les données de l’espace client. Chaque ressource expose son propre
@@ -185,7 +184,7 @@ export function useAccountData(): AccountData {
 
   const changePassword = useCallback(async (password: string) => {
     if (!supabase) return 'Session indisponible. Reconnectez-vous pour modifier votre mot de passe.';
-    if (password.length < MINIMUM_PASSWORD_LENGTH) return 'Le mot de passe doit contenir au moins 12 caractères.';
+    if (!isPasswordLongEnough(password)) return PASSWORD_MINIMUM_MESSAGE;
     const { error } = await supabase.auth.updateUser({ password });
     return error ? error.message : null;
   }, []);

@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { ArrowUpRight, Check, ShieldCheck } from 'lucide-react';
 import { useOutletContext } from 'react-router-dom';
 import { isAdminRole } from '../lib/auth';
+import { MINIMUM_PASSWORD_LENGTH } from '../lib/password';
 import { AccountError, AccountLoading } from './AccountShell';
 import type { AccountData } from './useAccountData';
 
@@ -84,15 +85,15 @@ export function AccountProfile() {
       <label>Nouveau mot de passe
         <input
           type="password"
-          minLength={12}
+          minLength={MINIMUM_PASSWORD_LENGTH}
           value={password}
           onChange={event => setPassword(event.target.value)}
-          placeholder="12 caractères minimum"
+          placeholder={`${MINIMUM_PASSWORD_LENGTH} caractères minimum`}
           autoComplete="new-password"
           required
         />
       </label>
-      <p className="account-form-help">12 caractères minimum.</p>
+      <p className="account-form-help">{MINIMUM_PASSWORD_LENGTH} caractères minimum.</p>
       <button className="button button-outline" type="submit" disabled={busy === 'password'}>
         {busy === 'password' ? 'Modification…' : 'Modifier le mot de passe'}
       </button>

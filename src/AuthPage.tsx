@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, LockKeyhole, UserPlus, UserRound } from 'lucide-react';
 import { useAuthState } from './lib/auth';
+import { MINIMUM_PASSWORD_LENGTH, PASSWORD_MINIMUM_MESSAGE, isPasswordLongEnough } from './lib/password';
 import { resolvePostLoginPath } from './lib/redirect';
 import { supabase, supabaseConfigured } from './lib/supabase';
 import './auth.css';
@@ -41,8 +42,8 @@ export function AuthPage() {
     setMessage('');
     try {
       if (mode === 'signup') {
-        if (password.length < 12) {
-          setMessage('Le mot de passe doit contenir au moins 12 caractères.');
+        if (!isPasswordLongEnough(password)) {
+          setMessage(PASSWORD_MINIMUM_MESSAGE);
           return;
         }
         const { data, error } = await supabase.auth.signUp({
@@ -96,7 +97,7 @@ export function AuthPage() {
           <label>Téléphone<input autoComplete="tel" type="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="01 90 00 00 00" required/></label>
         </>}
         <label>Adresse e-mail<input autoComplete="username" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="vous@exemple.com" required/></label>
-        <label>Mot de passe<span className="password-field"><input autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} type={showPassword ? 'text' : 'password'} minLength={12} value={password} onChange={e => setPassword(e.target.value)} placeholder="12 caractères minimum" required/><button type="button" className="password-toggle" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'} aria-pressed={showPassword}>{showPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></span></label>
+        <label>Mot de passe<span className="password-field"><input autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} type={showPassword ? 'text' : 'password'} minLength={mode === 'signup' ? MINIMUM_PASSWORD_LENGTH : undefined} value={password} onChange={e => setPassword(e.target.value)} placeholder={mode === 'signup' ? `${MINIMUM_PASSWORD_LENGTH} caractères minimum` : 'Votre mot de passe'} required/><button type="button" className="password-toggle" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'} aria-pressed={showPassword}>{showPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></span></label>
         {message && <p className="auth-message" role="status">{message}</p>}
         <button className="button button-primary full-button" disabled={busy} type="submit">{busy ? 'Patientez…' : mode === 'signup' ? 'Créer mon compte' : 'Se connecter'} <ArrowRight size={16}/></button>
       </form>

@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, FIRST_ADMIN_EMAIL, FIRST_ADMIN_PASSWORD } = process.env;
 if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY || !FIRST_ADMIN_EMAIL || !FIRST_ADMIN_PASSWORD) throw new Error('Configurez SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, FIRST_ADMIN_EMAIL et FIRST_ADMIN_PASSWORD.');
-if (FIRST_ADMIN_PASSWORD.length < 12) throw new Error('Utilisez un mot de passe d’au moins 12 caractères.');
+if (FIRST_ADMIN_PASSWORD.length < 8) throw new Error('Utilisez un mot de passe d’au moins 8 caractères.');
 const db = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 const { count, error: checkError } = await db.from('profiles').select('*', {count:'exact',head:true}).eq('role','admin');
 if (checkError) throw checkError;
