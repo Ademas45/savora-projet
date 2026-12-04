@@ -24,7 +24,10 @@ Ou exécuter séparément, dans cet ordre :
 6. `supabase/migrations/20261130000004_reviews-video-orders.sql` — avis, vidéos privées et gestion des commandes.
 7. `supabase/migrations/20261130000005_free-ebooks-video-access.sql` — prix zéro et accès aux contenus offerts.
 8. `supabase/migrations/20261203000000_audit-hardening.sql` — modération obligatoire des avis et politiques de stockage clarifiées.
-9. `supabase/seed.sql` — catégories, catalogue publié, leçons, articles et paramètres (facultatif mais recommandé).
+9. `supabase/migrations/20261204000000_reviews-service-grant.sql` — privilèges `service_role` sur la table des avis, créée après la migration de grants globale.
+10. `supabase/seed.sql` — catégories, catalogue publié, leçons, articles et paramètres (facultatif mais recommandé).
+
+Sur un projet Supabase hébergé, le renommage de la politique Storage `ebook_owner_read` en `ebook_admin_read` ne peut pas être exécuté par le rôle `postgres` : `storage.objects` appartient à `supabase_storage_admin`. La migration 8 ignore alors ce renommage sans échouer ; la politique reste admin-only sous son ancien nom.
 
 Alternative en local (Docker nécessaire) :
 
