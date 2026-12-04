@@ -1,2 +1,168 @@
-import {db,reply,userFrom} from './_shared.mjs';
-export default async (event)=>{if(event.httpMethod!=='POST')return reply(405,{error:'Méthode refusée'});const c=db();const user=await userFrom(event,c);if(!user)return reply(401,{error:'Connexion client requise'});try{const b=JSON.parse(event.body||'{}');if(!['mtn','moov','card'].includes(b.method)||!/^\+?[0-9]{8,15}$/.test(b.phone||'')||!/^\S+@\S+\.\S+$/.test(b.email||user.email||''))return reply(400,{error:'Coordonnées ou moyen de paiement invalides'});if(!Array.isArray(b.items)||!b.items.length||b.items.length>20)return reply(400,{error:'Panier invalide'});const keys=b.items.map(x=>x.productId);if(keys.some((x,i)=>keys.indexOf(x)!==i))return reply(400,{error:'Articles dupliqués'});const isUuid=keys.every(k=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(k));const column=isUuid?'id':'slug';const {data:prods,error}=await c.from('products').select(`id,title,price_xof,product_type,${column}`).in(column,keys).eq('status','published');if(error||prods.length!==keys.length)return reply(400,{error:'Un produit n’est plus disponible'});let amount=0;const items=[];for(const p of prods){const q=Number(b.items.find(x=>x.productId===p[column])?.quantity);if(!Number.isInteger(q)||q<1||q>20)return reply(400,{error:'Quantité invalide'});amount+=p.price_xof*q;items.push({product_id:p.id,title_snapshot:p.title,unit_price_xof:p.price_xof,quantity:q});}if(amount<1)return reply(400,{error:'Montant invalide'});const {data:o,error:oe}=await c.from('orders').insert({customer_id:user.id,status:'pending',amount_xof:amount,currency:'XOF',customer_email:b.email||user.email,customer_phone:b.phone}).select().single();if(oe)throw oe;await c.from('order_items').insert(items.map(i=>({...i,order_id:o.id})));const {data:pay,error:pe}=await c.from('payments').insert({order_id:o.id,provider:'fedapay',status:'pending',method:b.method,amount_xof:amount}).select().single();if(pe)throw pe;const base=process.env.FEDAPAY_ENV==='live'?'https://api.fedapay.com/v1':'https://sandbox-api.fedapay.com/v1';const siteUrl=(process.env.SITE_URL||process.env.URL||process.env.DEPLOY_PRIME_URL||'http://127.0.0.1:3000').replace(/\/$/,'');const callbackUrl=`${siteUrl}/paiement/retour?order=${o.id}`;const transaction=await fetch(`${base}/transactions`,{method:'POST',headers:{Authorization:`Bearer ${process.env.FEDAPAY_SECRET_KEY}`,'Content-Type':'application/json'},body:JSON.stringify({description:`Commande SAVORA ${o.id}`,amount,currency:{iso:'XOF'},callback_url:callbackUrl,merchant_reference:o.id,custom_metadata:{order_id:o.id},customer:{email:b.email||user.email,phone_number:{number:b.phone,country:'bj'}}})});const td=await transaction.json();const t=td?.v1?.transaction||td?.transaction||td;if(!transaction.ok||!t?.id)throw new Error('FedaPay n’a pas créé la transaction');await c.from('payments').update({provider_transaction_id:String(t.id)}).eq('id',pay.id);const tokenRes=await fetch(`${base}/transactions/${t.id}/token`,{method:'POST',headers:{Authorization:`Bearer ${process.env.FEDAPAY_SECRET_KEY}`,'Content-Type':'application/json'},body:JSON.stringify({})});const token=await tokenRes.json();const url=token?.v1?.token?.url||token?.token?.url;if(!tokenRes.ok||!url)throw new Error('Lien FedaPay indisponible');return reply(200,{orderId:o.id,paymentUrl:url});}catch(e){return reply(502,{error:'Initialisation du paiement impossible'});}};
+import { db, rawBody, reply, userFrom } from './_shared.mjs';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PAYMENT_METHODS = new Set(['mtn', 'moov', 'card']);
+
+const fedapayBase = () =>
+  process.env.FEDAPAY_ENV === 'live'
+    ? 'https://api.fedapay.com/v1'
+    : 'https://sandbox-api.fedapay.com/v1';
+
+// FedaPay renvoie les ressources sous la clé littérale « v1/transaction ».
+function transactionFrom(payload) {
+  return payload?.['v1/transaction'] ?? payload?.transaction ?? payload;
+}
+
+function paymentUrlFrom(payload) {
+  return payload?.['v1/token']?.url ?? payload?.url ?? '';
+}
+
+export default async (event) => {
+  if (event.httpMethod !== 'POST') return reply(405, { error: 'Méthode refusée' });
+  if (!process.env.FEDAPAY_SECRET_KEY) return reply(503, { error: 'Paiement non configuré' });
+
+  const client = db();
+  const user = await userFrom(event, client);
+  if (!user) return reply(401, { error: 'Connexion client requise' });
+
+  try {
+    const body = JSON.parse(rawBody(event) || '{}');
+    const method = String(body.method || '');
+    const phone = String(body.phone || '').replace(/\s/g, '');
+    const email = String(body.email || user.email || '');
+
+    if (!PAYMENT_METHODS.has(method) || !/^\+?[0-9]{8,15}$/.test(phone) || !/^\S+@\S+\.\S+$/.test(email)) {
+      return reply(400, { error: 'Coordonnées ou moyen de paiement invalides' });
+    }
+    if (!Array.isArray(body.items) || !body.items.length || body.items.length > 20) {
+      return reply(400, { error: 'Panier invalide' });
+    }
+
+    const keys = body.items.map((item) => item?.productId);
+    if (keys.some((key, index) => typeof key !== 'string' || keys.indexOf(key) !== index)) {
+      return reply(400, { error: 'Articles dupliqués' });
+    }
+
+    const column = keys.every((key) => UUID_RE.test(key)) ? 'id' : 'slug';
+    const { data: products, error: productsError } = await client
+      .from('products')
+      .select(`id,title,price_xof,product_type,${column}`)
+      .in(column, keys)
+      .eq('status', 'published');
+    if (productsError || products.length !== keys.length) {
+      return reply(400, { error: 'Un produit n’est plus disponible' });
+    }
+
+    let amount = 0;
+    const items = [];
+    for (const product of products) {
+      const quantity = Number(body.items.find((item) => item.productId === product[column])?.quantity);
+      if (!Number.isInteger(quantity) || quantity < 1 || quantity > 20) {
+        return reply(400, { error: 'Quantité invalide' });
+      }
+      amount += product.price_xof * quantity;
+      items.push({
+        product_id: product.id,
+        title_snapshot: product.title,
+        unit_price_xof: product.price_xof,
+        quantity,
+      });
+    }
+    if (amount < 1) return reply(400, { error: 'Montant invalide' });
+
+    const { data: order, error: orderError } = await client
+      .from('orders')
+      .insert({
+        customer_id: user.id,
+        status: 'pending',
+        amount_xof: amount,
+        currency: 'XOF',
+        customer_email: email,
+        customer_phone: phone,
+      })
+      .select()
+      .single();
+    if (orderError) throw orderError;
+
+    const { error: itemsError } = await client
+      .from('order_items')
+      .insert(items.map((item) => ({ ...item, order_id: order.id })));
+    if (itemsError) throw itemsError;
+
+    const { data: payment, error: paymentError } = await client
+      .from('payments')
+      .insert({
+        order_id: order.id,
+        provider: 'fedapay',
+        status: 'pending',
+        method,
+        amount_xof: amount,
+      })
+      .select()
+      .single();
+    if (paymentError) throw paymentError;
+
+    const siteUrl = (
+      process.env.SITE_URL ||
+      process.env.URL ||
+      process.env.DEPLOY_PRIME_URL ||
+      'http://127.0.0.1:3000'
+    ).replace(/\/$/, '');
+    const callbackUrl = `${siteUrl}/paiement/retour?order=${order.id}`;
+
+    const transactionResponse = await fetch(`${fedapayBase()}/transactions`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${process.env.FEDAPAY_SECRET_KEY}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        description: `Commande SAVORA ${order.id}`,
+        amount,
+        currency: { iso: 'XOF' },
+        callback_url: callbackUrl,
+        merchant_reference: order.id,
+        custom_metadata: { order_id: order.id },
+        customer: {
+          email,
+          phone_number: { number: phone, country: 'bj' },
+        },
+      }),
+    });
+    const transactionPayload = await transactionResponse.json().catch(() => null);
+    const transaction = transactionFrom(transactionPayload);
+    if (!transactionResponse.ok || !transaction?.id) {
+      console.error('[create-payment] transaction FedaPay refusée, statut', transactionResponse.status);
+      throw new Error('FedaPay n’a pas créé la transaction');
+    }
+
+    await client
+      .from('payments')
+      .update({ provider_transaction_id: String(transaction.id) })
+      .eq('id', payment.id);
+
+    // La réponse de création contient déjà payment_url ; le jeton reste le repli documenté.
+    let paymentUrl = typeof transaction.payment_url === 'string' ? transaction.payment_url : '';
+    if (!paymentUrl) {
+      const tokenResponse = await fetch(`${fedapayBase()}/transactions/${encodeURIComponent(transaction.id)}/token`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${process.env.FEDAPAY_SECRET_KEY}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({}),
+      });
+      const tokenPayload = await tokenResponse.json().catch(() => null);
+      paymentUrl = paymentUrlFrom(tokenPayload);
+      if (!tokenResponse.ok || !paymentUrl) {
+        console.error('[create-payment] lien FedaPay indisponible, statut', tokenResponse.status);
+        throw new Error('Lien FedaPay indisponible');
+      }
+    }
+
+    return reply(200, { orderId: order.id, paymentUrl });
+  } catch (error) {
+    console.error('[create-payment]', error instanceof Error ? error.message : String(error));
+    return reply(502, { error: 'Initialisation du paiement impossible' });
+  }
+};

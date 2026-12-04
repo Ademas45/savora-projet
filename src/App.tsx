@@ -459,7 +459,14 @@ function PaymentReturnPage({ onConfirmed }: { onConfirmed: () => void }) {
   const [params] = useSearchParams();
   const [state, setState] = useState<'checking'|'paid'|'pending'|'failed'|'unavailable'>('checking');
   const [detail, setDetail] = useState('Nous vérifions la confirmation auprès du serveur.');
-  const orderId = useMemo(() => params.get('order') || sessionStorage.getItem('savora-pending-order') || '', [params]);
+  // FedaPay ajoute ses propres paramètres au callback : on ne retient la
+  // référence de commande que si c'est un UUID valide, sinon on se rabat sur
+  // celle enregistrée avant la redirection.
+  const orderId = useMemo(() => {
+    const fromUrl = params.get('order') || '';
+    const valid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(fromUrl);
+    return (valid ? fromUrl : '') || sessionStorage.getItem('savora-pending-order') || '';
+  }, [params]);
   useEffect(() => {
     if (!orderId) { setState('unavailable'); setDetail('Référence de commande absente. Consultez votre espace client, rubrique Mes achats, pour vérifier votre commande.'); return; }
     if (!supabase) { setState('unavailable'); setDetail('La vérification du paiement nécessite la configuration Supabase.'); return; }
@@ -471,24 +478,51 @@ function PaymentReturnPage({ onConfirmed }: { onConfirmed: () => void }) {
       const { data: session } = await client.auth.getSession();
       if (!alive) return;
       if (!session.session) { setState('unavailable'); setDetail('Reconnectez-vous pour vérifier cette commande.'); return; }
-      const { data: order, error } = await client.from('orders').select('status').eq('id', orderId).eq('customer_id', session.session.user.id).maybeSingle();
+
+      let status = '';
+      let retryDetail = '';
+      try {
+        const response = await fetch('/.netlify/functions/verify-payment', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.session.access_token}` },
+          body: JSON.stringify({ orderId }),
+        });
+        const contentType = response.headers.get('content-type') || '';
+        const payload: { status?: string; error?: string } | null = contentType.includes('application/json')
+          ? await response.json().catch(() => null)
+          : null;
+        if (!alive) return;
+        if (response.status === 400 && payload) { setState('unavailable'); setDetail(payload.error || 'Référence de commande invalide.'); return; }
+        if (response.status === 401) { setState('unavailable'); setDetail('Reconnectez-vous pour vérifier cette commande.'); return; }
+        if (response.status === 404 && payload) { setState('unavailable'); setDetail('Commande introuvable ou accès non autorisé.'); return; }
+        if (response.status === 409) { setState('failed'); setDetail('La confirmation du paiement n’a pas pu être validée. Contactez l’atelier avec votre référence de commande.'); return; }
+        if (response.status === 503 && payload) { setState('unavailable'); setDetail('Le service de paiement n’est pas configuré sur ce serveur.'); return; }
+        if (response.ok && payload?.status) status = payload.status;
+        else if (payload?.error) retryDetail = payload.error;
+      } catch {
+        // Service momentanément indisponible : la boucle réessaie.
+      }
       if (!alive) return;
-      if (error || !order) { setState('unavailable'); setDetail('Commande introuvable ou accès non autorisé.'); return; }
-      if (order.status === 'paid') {
+
+      if (status === 'paid') {
         sessionStorage.removeItem('savora-pending-order');
         setState('paid');
         setDetail('Votre paiement est confirmé et vos contenus sont débloqués.');
         onConfirmed();
         return;
       }
-      if (order.status === 'failed' || order.status === 'cancelled') {
+      if (status === 'failed') {
         setState('failed');
         setDetail('Le paiement n’a pas abouti. Aucun montant n’a été débité.');
         return;
       }
       attempts += 1;
       if (attempts >= 12) { setState('pending'); setDetail('Le paiement est encore en attente de confirmation. Vérifiez votre espace client, rubrique Mes achats, dans quelques minutes.'); return; }
-      setDetail(`Paiement en cours de vérification… (${attempts}/12)`);
+      setDetail(status === 'pending'
+        ? `Paiement en cours de vérification… (${attempts}/12)`
+        : retryDetail
+          ? `${retryDetail} Nouvelle tentative… (${attempts}/12)`
+          : `Vérification momentanément indisponible… (${attempts}/12)`);
       timer = window.setTimeout(() => { void check(); }, 5000);
     };
     void check();
