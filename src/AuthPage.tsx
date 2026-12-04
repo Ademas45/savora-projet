@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, LockKeyhole, ShieldCheck, UserPlus, UserRound } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Eye, EyeOff, LockKeyhole, UserPlus, UserRound } from 'lucide-react';
 import { useAuthState } from './lib/auth';
 import { resolvePostLoginPath } from './lib/redirect';
 import { supabase, supabaseConfigured } from './lib/supabase';
@@ -17,6 +17,7 @@ export function AuthPage() {
   const [mode, setMode] = useState<Mode>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [message, setMessage] = useState('');
@@ -95,11 +96,10 @@ export function AuthPage() {
           <label>Téléphone<input autoComplete="tel" type="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="01 90 00 00 00" required/></label>
         </>}
         <label>Adresse e-mail<input autoComplete="username" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="vous@exemple.com" required/></label>
-        <label>Mot de passe<input autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} type="password" minLength={12} value={password} onChange={e => setPassword(e.target.value)} placeholder="12 caractères minimum" required/></label>
+        <label>Mot de passe<span className="password-field"><input autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} type={showPassword ? 'text' : 'password'} minLength={12} value={password} onChange={e => setPassword(e.target.value)} placeholder="12 caractères minimum" required/><button type="button" className="password-toggle" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'} aria-pressed={showPassword}>{showPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></span></label>
         {message && <p className="auth-message" role="status">{message}</p>}
         <button className="button button-primary full-button" disabled={busy} type="submit">{busy ? 'Patientez…' : mode === 'signup' ? 'Créer mon compte' : 'Se connecter'} <ArrowRight size={16}/></button>
       </form>
-      <div className="auth-note"><ShieldCheck size={16}/><span>Administrateur : vous serez redirigé vers <b>l’espace privé</b>. Client : vers <b>votre espace</b>.</span></div>
       <Link to="/" className="auth-back"><ArrowLeft size={15}/> Retour à la boutique</Link>
     </div>
   </div>;
