@@ -7,7 +7,7 @@ import {
   Plus, Search, ShoppingBag, ShoppingBasket, ShoppingCart, Star, UserRound, Video,
   Wallet, X,
 } from 'lucide-react';
-import { CartLine, money, Order, photos, previewVideo, Product, ProductType, Review, products as starterProducts, Story } from './data';
+import { CartLine, courseDetails, defaultCourseFaq, money, Order, photos, previewVideo, Product, ProductType, Review, products as starterProducts, Story } from './data';
 import { AccountGate } from './account/AccountGate';
 import { AccountOrders } from './account/AccountOrders';
 import { AccountOverview } from './account/AccountOverview';
@@ -190,7 +190,7 @@ function ShopPage({ products, onAdd, initialFilter }: { products: Product[]; onA
 
 function CoursePage({ products, onAdd }: { products: Product[]; onAdd: (id: string) => void }) {
   const { slug } = useParams();
-  const product = products.find(item => item.slug === slug) ?? products.find(item => item.category === 'Formation');
+  const product = products.find(item => item.slug === slug && item.category === 'Formation');
   const [saved, setSaved] = useState(false);
   const [videoBusy, setVideoBusy] = useState(false);
   const [videoMsg, setVideoMsg] = useState('');
@@ -208,6 +208,8 @@ function CoursePage({ products, onAdd }: { products: Product[]; onAdd: (id: stri
   if (!product) return <div className="page-content empty-state"><h1>Formation introuvable.</h1><Link to="/formations" className="button button-primary">Voir les formations</Link></div>;
   const previewSrc = previewUrl || product.assetUrl || previewVideo;
   const isFree = (product.price ?? 0) === 0;
+  const course = courseDetails[product.slug];
+  const faq = course?.faq ?? defaultCourseFaq;
   const loadFullVideo = async (download = false) => {
     if (!supabase) { setVideoMsg('Connexion requise pour la vidéo complète.'); return; }
     setVideoBusy(true); setVideoMsg('');
@@ -228,18 +230,125 @@ function CoursePage({ products, onAdd }: { products: Product[]; onAdd: (id: stri
     } catch (e) { setVideoMsg(e instanceof Error ? e.message : 'Vidéo indisponible.'); }
     finally { setVideoBusy(false); }
   };
-  return <div className="page-content course-page"><div className="breadcrumb"><Link to="/boutique">Boutique</Link><ChevronRight size={13}/> Formations <ChevronRight size={13}/> {product.title}</div>
-    <div className="course-layout"><div className="course-main"><div className="course-video"><video controls playsInline preload="metadata" poster={product.image} aria-label={fullVideoUrl ? `Vidéo complète : ${product.title}` : `Aperçu gratuit : ${product.title}`} src={fullVideoUrl || previewSrc} controlsList="nodownload" onContextMenu={e => e.preventDefault()}>Votre navigateur ne prend pas en charge la lecture vidéo.</video><span className="video-label"><CirclePlay size={14}/> {fullVideoUrl ? 'VIDÉO COMPLÈTE' : (product.previewPath ? 'APERÇU GRATUIT' : 'APERÇU')}</span><p className="video-lock-note"><LockKeyhole size={14}/> {fullVideoUrl ? 'Accès confirmé.' : isFree ? 'Vidéo complète gratuite après connexion.' : 'Vidéo complète disponible après achat confirmé.'}</p></div>
-      <div className="course-title-row"><div><span className="eyebrow">SAVORA · FORMATION CULINAIRE EN LIGNE</span><h1>{product.title}</h1><p className="course-subtitle">Apprenez les bons gestes depuis chez vous, avec les conseils de notre atelier.</p></div><button className={`icon-action ${saved ? 'saved' : ''}`} onClick={() => setSaved(!saved)} aria-label={saved ? 'Retiré des favoris' : 'Ajouter aux favoris'}><Heart size={20} fill={saved ? 'currentColor' : 'none'}/></button></div>
-      <div className="course-facts"><span><Video size={16}/> 8 leçons vidéo</span><i/><span><BookOpen size={16}/> Accès à vie</span><i/><span><UserRound size={16}/> Tous niveaux</span></div>
-      <section className="learn-card"><span className="eyebrow">PROGRAMME · 8 LEÇONS</span><h2>Ce que vous allez apprendre</h2><div className="curriculum-list"><span>01 · Préparer la détrempe</span><span>02 · Beurrer et réaliser les tours</span><span>03 · Repos et maîtrise des températures</span><span>04 · Façonnage, pousse et cuisson</span></div><div className="learn-list"><span><Check size={17}/> Préparer une détrempe bien équilibrée</span><span><Check size={17}/> Réussir le tourage et les temps de repos</span><span><Check size={17}/> Façonner des pièces régulières</span><span><Check size={17}/> Choisir la bonne température de cuisson</span></div></section>
-      <div className="included-card"><div className="included-icon"><BookOpen size={20}/></div><div><span className="eyebrow">BONUS INCLUS</span><b>Le carnet de recettes en PDF</b><p>Les grammages, les étapes et les notes utiles, à garder sous la main.</p></div><span className="included-free">OFFERT</span></div>
+  return <div className="page-content course-page">
+    <div className="breadcrumb">
+      <Link to="/boutique">Boutique</Link><ChevronRight size={13}/> Formations <ChevronRight size={13}/> {product.title}
     </div>
-    <aside className="course-aside"><div className="course-purchase"><span className="eyebrow">{isFree ? 'GRATUIT' : 'ACCÈS ILLIMITÉ'}</span><div className="course-price">{isFree ? '0 FCFA' : money(product.price)}</div><span className="price-detail">{isFree ? 'Connexion requise · accès formation' : 'Paiement unique · accès à vie'}</span>
-      {!fullVideoUrl ? <button className="button button-primary full-button" onClick={() => void loadFullVideo(false)} disabled={videoBusy}><CirclePlay size={16}/> {videoBusy ? 'Chargement…' : 'Voir la vidéo complète'}</button> : <button className="button button-primary full-button" onClick={() => void loadFullVideo(true)} disabled={videoBusy}><ArrowDown size={16}/> {videoBusy ? 'Préparation…' : 'Télécharger la vidéo'}</button>}
-      {!isFree && <button className="button button-outline full-button" onClick={() => onAdd(product.id)}>Acheter la formation <ArrowRight size={16}/></button>}
-      {videoMsg && <p className="form-message" role="status">{videoMsg}</p>}
-      <div className="accepted-payment"><span><Wallet size={16}/> MTN MoMo</span><span><Wallet size={16}/> Moov Money</span></div><div className="secure-note"><LockKeyhole size={14}/> {isFree ? 'Vidéo accessible après connexion.' : 'Paiement confirmé requis pour la vidéo complète.'}</div></div><div className="course-help"><span>Une question avant de commencer ?</span><a href="https://wa.me/2290141568990" target="_blank" rel="noreferrer">Parler à l’atelier <ArrowUpRight size={14}/></a></div></aside></div>
+
+    <div className="course-layout">
+      <div className="course-main">
+        <div className="course-video">
+          <video
+            controls
+            playsInline
+            preload="metadata"
+            poster={product.image}
+            aria-label={fullVideoUrl ? `Vidéo complète : ${product.title}` : `Aperçu gratuit : ${product.title}`}
+            src={fullVideoUrl || previewSrc}
+            controlsList="nodownload"
+            onContextMenu={event => event.preventDefault()}
+          >
+            Votre navigateur ne prend pas en charge la lecture vidéo.
+          </video>
+          <span className="video-label">
+            <CirclePlay size={14}/> {fullVideoUrl ? 'VIDÉO COMPLÈTE' : (product.previewPath ? 'APERÇU GRATUIT' : 'APERÇU')}
+          </span>
+          <p className="video-lock-note">
+            <LockKeyhole size={14}/> {fullVideoUrl ? 'Accès confirmé.' : isFree ? 'Vidéo complète gratuite après connexion.' : 'Vidéo complète disponible après achat confirmé.'}
+          </p>
+        </div>
+
+        <div className="course-title-row">
+          <div>
+            <span className="eyebrow">SAVORA · FORMATION CULINAIRE EN LIGNE</span>
+            <h1>{product.title}</h1>
+            <p className="course-subtitle">{course?.lead ?? product.description}</p>
+          </div>
+          <button className={`icon-action ${saved ? 'saved' : ''}`} onClick={() => setSaved(!saved)} aria-label={saved ? 'Retiré des favoris' : 'Ajouter aux favoris'}>
+            <Heart size={20} fill={saved ? 'currentColor' : 'none'}/>
+          </button>
+        </div>
+
+        <div className="course-facts">
+          <span><Video size={16}/> {course ? `${course.lessons.length} leçons vidéo` : 'Vidéos à la demande'}</span><i/>
+          <span><BookOpen size={16}/> Accès à vie</span><i/>
+          <span><UserRound size={16}/> Tous niveaux</span>
+        </div>
+
+        {course && <section className="course-presentation" aria-labelledby="course-presentation-title">
+          <span className="eyebrow">PRÉSENTATION</span>
+          <h2 id="course-presentation-title">La formation en détail</h2>
+          <div className="course-presentation-text">
+            {course.paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
+          </div>
+          <div className="course-audience">
+            <h3>À qui s’adresse cette formation</h3>
+            <ul>
+              {course.audience.map(item => <li key={item}><Check size={16}/> {item}</li>)}
+            </ul>
+          </div>
+        </section>}
+
+        {course && <section className="learn-card" aria-labelledby="course-program-title">
+          <span className="eyebrow">PROGRAMME · {course.lessons.length} LEÇONS</span>
+          <h2 id="course-program-title">Ce que vous allez apprendre</h2>
+          <div className="curriculum-list">
+            {course.lessons.map((lesson, index) => <span key={lesson}>{String(index + 1).padStart(2, '0')} · {lesson}</span>)}
+          </div>
+          <div className="learn-list">
+            {course.outcomes.map(outcome => <span key={outcome}><Check size={17}/> {outcome}</span>)}
+          </div>
+        </section>}
+
+        {course && <section className="course-includes" aria-labelledby="course-includes-title">
+          <span className="eyebrow">CE QUI EST INCLUS</span>
+          <h2 id="course-includes-title">Votre accès</h2>
+          <ul className="course-includes-list">
+            {course.includes.map(item => <li key={item}><Check size={17}/> {item}</li>)}
+          </ul>
+        </section>}
+      </div>
+
+      <aside className="course-aside">
+        <div className="course-purchase">
+          <span className="eyebrow">{isFree ? 'GRATUIT' : 'ACCÈS ILLIMITÉ'}</span>
+          <div className="course-price">{isFree ? '0 FCFA' : money(product.price)}</div>
+          <span className="price-detail">{isFree ? 'Connexion requise · accès formation' : 'Paiement unique · accès à vie'}</span>
+          {!fullVideoUrl
+            ? <button className="button button-primary full-button" onClick={() => void loadFullVideo(false)} disabled={videoBusy}><CirclePlay size={16}/> {videoBusy ? 'Chargement…' : 'Voir la vidéo complète'}</button>
+            : <button className="button button-primary full-button" onClick={() => void loadFullVideo(true)} disabled={videoBusy}><ArrowDown size={16}/> {videoBusy ? 'Préparation…' : 'Télécharger la vidéo'}</button>}
+          {!isFree && <button className="button button-outline full-button" onClick={() => onAdd(product.id)}>Acheter la formation <ArrowRight size={16}/></button>}
+          {videoMsg && <p className="form-message" role="status">{videoMsg}</p>}
+          <div className="accepted-payment">
+            <span><Wallet size={16}/> MTN MoMo</span><span><Wallet size={16}/> Moov Money</span>
+          </div>
+          <div className="secure-note">
+            <LockKeyhole size={14}/> {isFree ? 'Vidéo accessible après connexion.' : 'Paiement confirmé requis pour la vidéo complète.'}
+          </div>
+        </div>
+        <div className="course-help">
+          <span>Une question avant de commencer ?</span>
+          <a href="https://wa.me/2290141568990" target="_blank" rel="noreferrer">Parler à l’atelier <ArrowUpRight size={14}/></a>
+        </div>
+      </aside>
+    </div>
+
+    {faq.length > 0 && <section className="course-faq" aria-labelledby="course-faq-title">
+      <div className="course-faq-heading">
+        <span className="eyebrow">QUESTIONS FRÉQUENTES</span>
+        <h2 id="course-faq-title">Avant de commencer</h2>
+        <p>Les réponses aux questions les plus courantes sur l’accès, le paiement et le déroulé de la formation.</p>
+      </div>
+      <div className="faq-list">
+        {faq.map(item => <details className="faq-item" key={item.question}>
+          <summary>
+            <span>{item.question}</span>
+            <ChevronDown size={18} aria-hidden="true"/>
+          </summary>
+          <p>{item.answer}</p>
+        </details>)}
+      </div>
+    </section>}
   </div>;
 }
 
