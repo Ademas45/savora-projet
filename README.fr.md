@@ -13,7 +13,7 @@ npm run dev
 
 Le build de production est `npm run build`. Avec Netlify CLI, `netlify dev` sert aussi les fonctions sous `/.netlify/functions/`. Le routage multi-page Vite sert séparément l’entrée publique et `admin/index.html` (la redirection `/admin/` fonctionne aussi en développement).
 
-Les clients peuvent créer un compte et se connecter depuis « Mes achats » / « Mon compte ». Connectés, ils passent des commandes réelles enregistrées dans Supabase (en attente de paiement tant que FedaPay n’est pas activé) ; sans compte, le panier reste une démonstration locale. La procédure complète (base, administrateur, paiements) est dans [docs/setup-supabase.md](docs/setup-supabase.md).
+Les clients peuvent créer un compte et se connecter depuis « Compte ». Connectés, ils accèdent à leur espace client (`/compte`, `/compte/achats`, `/compte/commandes`, `/compte/profil`) et passent des commandes réelles enregistrées dans Supabase (en attente de paiement tant que FedaPay n’est pas activé) ; sans compte, le panier reste une démonstration locale. La procédure complète (base, administrateur, paiements) est dans [docs/setup-supabase.md](docs/setup-supabase.md).
 
 ## Supabase
 

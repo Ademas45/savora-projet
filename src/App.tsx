@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, NavLink, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Check, ChevronDown, ChevronRight, CirclePlay,
   CakeSlice, CreditCard, FileText, Filter, GraduationCap, Heart, Home, LockKeyhole, Minus,
@@ -8,10 +8,15 @@ import {
   Wallet, X,
 } from 'lucide-react';
 import { CartLine, money, Order, photos, previewVideo, Product, ProductType, Review, products as starterProducts, Story } from './data';
-import { CustomerAccountPage } from './AccountPage';
+import { AccountGate } from './account/AccountGate';
+import { AccountOrders } from './account/AccountOrders';
+import { AccountOverview } from './account/AccountOverview';
+import { AccountProfile } from './account/AccountProfile';
+import { AccountPurchases } from './account/AccountPurchases';
+import { AccountShell } from './account/AccountShell';
 import { AuthPage } from './AuthPage';
 import { EbookPage } from './EbookPage';
-import { isAdminRole, useAuthState } from './lib/auth';
+import { useAuthState } from './lib/auth';
 import { cartTotal, setLineQuantity } from './lib/cart';
 import { useMediaSource } from './lib/media';
 import { STORAGE_KEYS, readStored, writeStored } from './lib/storage';
@@ -42,34 +47,35 @@ function Brand() {
   return <Link className="brand savora-brand" to="/" aria-label="SAVORA, accueil"><img className="brand-image" src={SAVORA_LOGO_URL} alt="Logo SAVORA by Eni — L’art de créer, le plaisir de transmettre." /></Link>;
 }
 
-function Frame({ count, email, role }: { count: number; email: string | null; role: string | null }) {
-  const navItems = [
+function Frame({ count, email }: { count: number; email: string | null }) {
+  const demoMode = !supabaseConfigured;
+  const canOpenAccount = demoMode || Boolean(email);
+  const accountTarget = canOpenAccount ? '/compte' : '/connexion';
+  const accountLabel = canOpenAccount ? 'Compte' : 'Connexion';
+  const mobilePrimaryItems = [
     { to: '/', label: 'Accueil', icon: Home, end: true },
     { to: '/boutique', label: 'Boutique', icon: ShoppingBag },
     { to: '/formations', label: 'Formations', icon: GraduationCap },
-    { to: '/ebooks', label: 'E-books', icon: BookOpen },
-    { to: '/journal', label: 'Blog / Vlog', icon: FileText },
-    { to: '/achats', label: 'Mes achats', icon: UserRound },
-    { to: email ? '/compte' : '/connexion', label: email ? 'Mon compte' : 'Connexion', icon: UserRound },
   ];
   return <>
     <header className="site-header"><div className="header-inner"><Brand />
       <nav className="desktop-nav" aria-label="Navigation publique">
         <NavLink to="/" end>Accueil</NavLink><NavLink to="/boutique">Boutique</NavLink>
         <NavLink to="/formations">Formations</NavLink><NavLink to="/ebooks">E-books</NavLink>
-        <NavLink to="/journal">Blog / Vlog</NavLink><NavLink to="/achats">Mes achats</NavLink>
-        {isAdminRole(role) ? <NavLink to="/admin/">Administration</NavLink> : <NavLink to={email ? '/compte' : '/connexion'}>{email ? 'Mon compte' : 'Connexion'}</NavLink>}
+        <NavLink to="/journal">Blog / Vlog</NavLink>
+        <NavLink to={accountTarget}>{accountLabel}</NavLink>
       </nav>
       <Link to="/panier" className="cart-shortcut" aria-label={`Panier, ${count} articles`}><ShoppingCart size={19}/><span>Panier</span><b>{count}</b></Link>
     </div></header>
     <main className="page-shell"><Outlet /></main>
-    <footer className="site-footer"><div className="footer-inner"><Brand /><p>L’art de créer, le plaisir de transmettre.</p><div className="footer-socials" aria-label="Réseaux sociaux et contact"><div className="footer-social-item"><a className="footer-icon-link" href="https://www.tiktok.com/@culinary_byeni" target="_blank" rel="noopener noreferrer" aria-label="Ouvrir TikTok @culinary_byeni"><svg className="social-logo tiktok-logo" viewBox="0 0 32 32" role="img" aria-label="Logo TikTok"><path fill="#25F4EE" d="M19 3h5c.4 3.1 2.2 5.4 5 6.4v5.1a14 14 0 0 1-5-1.8v9.1a9 9 0 1 1-9-9h1v5.2h-1a3.8 3.8 0 1 0 3.8 3.8V3z"/><path fill="#FE2C55" d="M16 5h5c.4 3.1 2.2 5.4 5 6.4v5.1a14 14 0 0 1-5-1.8v9.1a9 9 0 1 1-9-9h1v5.2h-1a3.8 3.8 0 1 0 3.8 3.8V5z"/><path fill="#111" d="M17.5 3h5c.4 3.1 2.2 5.4 5 6.4v5.1a14 14 0 0 1-5-1.8v9.1a9 9 0 1 1-9-9h1v5.2h-1a3.8 3.8 0 1 0 3.8 3.8V3z"/></svg></a></div><div className="footer-social-item"><a className="footer-icon-link" href="https://wa.me/2290141568990" target="_blank" rel="noopener noreferrer" aria-label="Contacter SAVORA sur WhatsApp au 01 41 56 89 90"><svg className="social-logo whatsapp-logo" viewBox="0 0 32 32" role="img" aria-label="Logo WhatsApp"><path fill="#25D366" d="M16 2.5A13.2 13.2 0 0 0 4.7 22.5L3 29l6.7-1.7A13.2 13.2 0 1 0 16 2.5z"/><path fill="#fff" d="M22.8 19.3c-.3-.2-2.1-1-2.4-1.1-.3-.1-.6-.2-.8.2s-.9 1.1-1.1 1.3-.4.2-.7.1a9.4 9.4 0 0 1-2.8-1.7 10.5 10.5 0 0 1-1.9-2.4c-.2-.3 0-.5.1-.7l.5-.6.3-.5c.1-.2 0-.4 0-.6s-.8-2-1.1-2.7c-.3-.7-.6-.6-.8-.6h-.7c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 2.9s1.2 3.4 1.4 3.6c.2.2 2.4 3.7 5.8 5.1.8.3 1.4.5 1.9.6.8.2 1.5.2 2 .1.6-.1 2.1-.9 2.4-1.8.3-.9.3-1.6.2-1.8s-.3-.3-.6-.5z"/></svg></a></div><div className="footer-social-item"><span className="footer-icon-static" role="img" aria-label="Facebook — lien de profil à configurer" title="Lien Facebook à configurer"><svg className="social-logo facebook-logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#1877F2"/><path fill="#fff" d="M18.3 27V17.4h3.2l.5-3.8h-3.7v-2.4c0-1.1.3-1.8 1.9-1.8h2V6a26 26 0 0 0-2.9-.2c-2.9 0-4.9 1.8-4.9 5.1v2.8h-3.3v3.8h3.3V27z"/></svg></span></div><div className="footer-social-item"><span className="footer-icon-static" role="img" aria-label="Instagram — lien de profil à configurer" title="Lien Instagram à configurer"><svg className="social-logo instagram-logo" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="3.5" y="3.5" width="25" height="25" rx="7" stroke="#C13584" strokeWidth="2.5"/><circle cx="16" cy="16" r="5.5" stroke="#C13584" strokeWidth="2.5"/><circle cx="23.5" cy="8.8" r="1.6" fill="#C13584"/></svg></span></div></div><span>© 2026 SAVORA</span></div></footer>
+    <footer className="site-footer"><div className="footer-inner"><Brand /><p>L’art de créer, le plaisir de transmettre.</p><div className="footer-socials" aria-label="Réseaux sociaux et contact"><div className="footer-social-item"><a className="footer-icon-link" href="https://www.tiktok.com/@culinary_byeni" target="_blank" rel="noopener noreferrer" aria-label="Ouvrir TikTok @culinary_byeni"><svg className="social-logo tiktok-logo" viewBox="0 0 32 32" role="img" aria-label="Logo TikTok"><path fill="#25F4EE" d="M19 3h5c.4 3.1 2.2 5.4 5 6.4v5.1a14 14 0 0 1-5-1.8v9.1a9 9 0 1 1-9-9h1v5.2h-1a3.8 3.8 0 1 0 3.8 3.8V3z"/><path fill="#FE2C55" d="M16 5h5c.4 3.1 2.2 5.4 5 6.4v5.1a14 14 0 0 1-5-1.8v9.1a9 9 0 1 1-9-9h1v5.2h-1a3.8 3.8 0 1 0 3.8 3.8V5z"/><path fill="#111" d="M17.5 3h5c.4 3.1 2.2 5.4 5 6.4v5.1a14 14 0 0 1-5-1.8v9.1a9 9 0 1 1-9-9h1v5.2h-1a3.8 3.8 0 1 0 3.8 3.8V3z"/></svg></a></div><div className="footer-social-item"><a className="footer-icon-link" href="https://wa.me/2290141568990" target="_blank" rel="noopener noreferrer" aria-label="Contacter SAVORA sur WhatsApp au 01 41 56 89 90"><svg className="social-logo whatsapp-logo" viewBox="0 0 32 32" role="img" aria-label="Logo WhatsApp"><path fill="#25D366" d="M16 2.5A13.2 13.2 0 0 0 4.7 22.5L3 29l6.7-1.7A13.2 13.2 0 1 0 16 2.5z"/><path fill="#fff" d="M22.8 19.3c-.3-.2-2.1-1-2.4-1.1-.3-.1-.6-.2-.8.2s-.9 1.1-1.1 1.3-.4.2-.7.1a9.4 9.4 0 0 1-2.8-1.7 10.5 10.5 0 0 1-1.9-2.4c-.2-.3 0-.5.1-.7l.5-.6.3-.5c.1-.2 0-.4 0-.6s-.8-2-1.1-2.7c-.3-.7-.6-.6-.8-.6h-.7c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 2.9s1.2 3.4 1.4 3.6c.2.2 2.4 3.7 5.8 5.1.8.3 1.4.5 1.9.6.8.2 1.5.2 2 .1.6-.1 2.1-.9 2.4-1.8.3-.9.3-1.6.2-1.8s-.3-.3-.6-.5z"/></svg></a></div><div className="footer-social-item"><span className="footer-icon-static" role="img" aria-label="Facebook — lien de profil à configurer" title="Lien Facebook à configurer"><svg className="social-logo facebook-logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#1877F2"/><path fill="#fff" d="M18.3 27V17.4h3.2l.5-3.8h-3.7v-2.4c0-1.1.3-1.8 1.9-1.8h2V6a26 26 0 0 0-2.9-.2c-2.9 0-4.9 1.8-4.9 5.1v2.8h-3.3v3.8h3.3V27z"/></svg></span></div><div className="footer-social-item"><span className="footer-icon-static" role="img" aria-label="Instagram — lien de profil à configurer" title="Lien Instagram à configurer"><svg className="social-logo instagram-logo" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="3.5" y="3.5" width="25" height="25" rx="7" stroke="#C13584" strokeWidth="2.5"/><circle cx="16" cy="16" r="5.5" stroke="#C13584" strokeWidth="2.5"/><circle cx="23.5" cy="8.8" r="1.6" fill="#C13584"/></svg></span></div></div><nav className="footer-nav" aria-label="Liens utiles"><Link to="/boutique">Boutique</Link><Link to="/formations">Formations</Link><Link to="/ebooks">E-books</Link><Link to="/journal">Journal</Link><Link to={accountTarget}>{accountLabel}</Link><a href="https://wa.me/2290141568990" target="_blank" rel="noopener noreferrer">Contact WhatsApp</a></nav><span>© 2026 SAVORA</span></div></footer>
     <a className="whatsapp-float" href="https://wa.me/2290141568990?text=Bonjour%20SAVORA%2C%20je%20vous%20contacte%20via%20votre%20site." target="_blank" rel="noopener noreferrer" aria-label="Écrire à SAVORA sur WhatsApp au +229 01 41 56 89 90" title="WhatsApp : 01 41 56 89 90">Écrire à SAVORA</a>
     <nav className="bottom-nav" aria-label="Navigation mobile">
-      {navItems.map(({ to, label, icon: Icon, end }) => <NavLink key={label} to={to} end={end} className={({ isActive }) => `bottom-link ${isActive ? 'active' : ''}`}>
+      {mobilePrimaryItems.map(({ to, label, icon: Icon, end }) => <NavLink key={label} to={to} end={end} className={({ isActive }) => `bottom-link ${isActive ? 'active' : ''}`}>
         <span className="bottom-icon"><Icon size={19}/></span><span>{label}</span>
       </NavLink>)}
       <NavLink to="/panier" className={({ isActive }) => `bottom-link mobile-cart ${isActive ? 'active' : ''}`}><span className="bottom-icon"><ShoppingBasket size={19}/>{count > 0 && <em>{count}</em>}</span><span>Panier</span></NavLink>
+      <NavLink to={accountTarget} className={({ isActive }) => `bottom-link ${isActive ? 'active' : ''}`}><span className="bottom-icon"><UserRound size={19}/></span><span>Compte</span></NavLink>
     </nav>
   </>;
 }
@@ -322,7 +328,7 @@ function CartPage({ cart, products, setCart, onPaid }: { cart: CartLine[]; produ
     setMessage('Commande de démonstration enregistrée sur cet appareil. Aucun paiement réel n’a été effectué.');
     setComplete(true);
   };
-  if (complete) return <div className="page-content checkout-page"><div className="payment-success"><span className="success-mark"><Check size={30}/></span><span className="eyebrow">{confirmedOnline ? 'COMMANDE ENREGISTRÉE' : 'COMMANDE DE DÉMONSTRATION'}</span><h1>Merci pour votre commande.</h1><p>{message}</p><div className="success-order">Votre récapitulatif est disponible dans <b>Mes achats</b>.</div><div className="hero-actions"><Link to="/achats" className="button button-primary">Voir mes achats <ArrowRight size={16}/></Link><Link to="/boutique" className="button button-outline">Retour à la boutique</Link></div></div></div>;
+  if (complete) return <div className="page-content checkout-page"><div className="payment-success"><span className="success-mark"><Check size={30}/></span><span className="eyebrow">{confirmedOnline ? 'COMMANDE ENREGISTRÉE' : 'COMMANDE DE DÉMONSTRATION'}</span><h1>Merci pour votre commande.</h1><p>{message}</p><div className="success-order">Votre récapitulatif est disponible dans votre espace client, rubrique Mes achats.</div><div className="hero-actions"><Link to="/compte/achats" className="button button-primary">Voir mes achats <ArrowRight size={16}/></Link><Link to="/boutique" className="button button-outline">Retour à la boutique</Link></div></div></div>;
   return <div className="page-content checkout-page"><div className="breadcrumb"><Link to="/boutique">Boutique</Link><ChevronRight size={13}/> Votre panier</div><div className="checkout-heading"><span className="eyebrow">ON Y EST PRESQUE</span><h1>Votre panier</h1><p>Vérifiez votre sélection, puis choisissez votre moyen de paiement.</p></div>
     {!lines.length ? <div className="empty-cart"><span className="empty-cart-icon"><ShoppingBasket size={25}/></span><h2>Votre panier est encore vide.</h2><p>Il y a sûrement une recette ou une douceur qui vous attend.</p><Link to="/boutique" className="button button-primary">Explorer la boutique <ArrowRight size={16}/></Link></div> : <div className="checkout-layout"><div className="cart-lines"><div className="checkout-step"><span>1</span><div><b>Votre sélection</b><small>{lines.reduce((sum, line) => sum + line.quantity, 0)} article(s)</small></div></div>
       {lines.map(line => <article className="cart-line" key={line.productId}><img src={line.product.image} alt=""/><div className="cart-line-info"><span className="eyebrow">{line.product.category}</span><b>{line.product.title}</b><span>{money(line.product.price)}</span></div><div className="quantity-control"><button onClick={() => updateQuantity(line.productId, line.quantity - 1)} aria-label="Retirer un article"><Minus size={14}/></button><span>{line.quantity}</span><button onClick={() => updateQuantity(line.productId, line.quantity + 1)} aria-label="Ajouter un article"><Plus size={14}/></button></div><button className="remove-line" onClick={() => updateQuantity(line.productId, 0)} aria-label="Supprimer"><X size={17}/></button></article>)}
@@ -340,7 +346,7 @@ function PaymentReturnPage({ onConfirmed }: { onConfirmed: () => void }) {
   const [detail, setDetail] = useState('Nous vérifions la confirmation auprès du serveur.');
   const orderId = useMemo(() => params.get('order') || sessionStorage.getItem('savora-pending-order') || '', [params]);
   useEffect(() => {
-    if (!orderId) { setState('unavailable'); setDetail('Référence de commande absente. Consultez « Mes achats » pour vérifier votre commande.'); return; }
+    if (!orderId) { setState('unavailable'); setDetail('Référence de commande absente. Consultez votre espace client, rubrique Mes achats, pour vérifier votre commande.'); return; }
     if (!supabase) { setState('unavailable'); setDetail('La vérification du paiement nécessite la configuration Supabase.'); return; }
     const client = supabase;
     let alive = true;
@@ -350,7 +356,7 @@ function PaymentReturnPage({ onConfirmed }: { onConfirmed: () => void }) {
       const { data: session } = await client.auth.getSession();
       if (!alive) return;
       if (!session.session) { setState('unavailable'); setDetail('Reconnectez-vous pour vérifier cette commande.'); return; }
-      const { data: order, error } = await client.from('orders').select('status').eq('id', orderId).maybeSingle();
+      const { data: order, error } = await client.from('orders').select('status').eq('id', orderId).eq('customer_id', session.session.user.id).maybeSingle();
       if (!alive) return;
       if (error || !order) { setState('unavailable'); setDetail('Commande introuvable ou accès non autorisé.'); return; }
       if (order.status === 'paid') {
@@ -366,7 +372,7 @@ function PaymentReturnPage({ onConfirmed }: { onConfirmed: () => void }) {
         return;
       }
       attempts += 1;
-      if (attempts >= 12) { setState('pending'); setDetail('Le paiement est encore en attente de confirmation. Vérifiez « Mes achats » dans quelques minutes.'); return; }
+      if (attempts >= 12) { setState('pending'); setDetail('Le paiement est encore en attente de confirmation. Vérifiez votre espace client, rubrique Mes achats, dans quelques minutes.'); return; }
       setDetail(`Paiement en cours de vérification… (${attempts}/12)`);
       timer = window.setTimeout(() => { void check(); }, 5000);
     };
@@ -374,7 +380,7 @@ function PaymentReturnPage({ onConfirmed }: { onConfirmed: () => void }) {
     return () => { alive = false; window.clearTimeout(timer); };
   }, [orderId, onConfirmed]);
   const title = state === 'paid' ? 'Paiement confirmé.' : state === 'failed' ? 'Paiement non abouti.' : state === 'unavailable' ? 'Vérification impossible.' : state === 'pending' ? 'Confirmation en attente.' : 'Vérification du paiement…';
-  return <div className="page-content checkout-page"><div className="payment-success" role="status" aria-live="polite"><span className="success-mark">{state === 'paid' ? <Check size={30}/> : <LockKeyhole size={30}/>}</span><span className="eyebrow">RETOUR DE PAIEMENT</span><h1>{title}</h1><p>{detail}</p>{state !== 'paid' && <p className="payment-hint">Référence : {orderId || 'non fournie'}</p>}<div className="hero-actions"><Link to="/achats" className="button button-primary">Voir mes achats <ArrowRight size={16}/></Link><Link to="/boutique" className="button button-outline">Retour à la boutique</Link></div></div></div>;
+  return <div className="page-content checkout-page"><div className="payment-success" role="status" aria-live="polite"><span className="success-mark">{state === 'paid' ? <Check size={30}/> : <LockKeyhole size={30}/>}</span><span className="eyebrow">RETOUR DE PAIEMENT</span><h1>{title}</h1><p>{detail}</p>{state !== 'paid' && <p className="payment-hint">Référence : {orderId || 'non fournie'}</p>}<div className="hero-actions"><Link to="/compte/achats" className="button button-primary">Voir mes achats <ArrowRight size={16}/></Link><Link to="/boutique" className="button button-outline">Retour à la boutique</Link></div></div></div>;
 }
 
 export default function App() {
@@ -428,23 +434,33 @@ export default function App() {
   };
   const paid = (order: Order) => { setOrders(current => [order, ...current]); setCart([]); };
   const confirmPayment = useCallback(() => setCart([]), []);
-  return <><Routes><Route element={<Frame count={count} email={auth.email} role={auth.role}/>}>
-    <Route index element={<HomePage products={catalog} stories={stories} reviews={reviews} onAdd={addToCart} onReview={submitReview}/>} />
-    <Route path="commande-gateau" element={<CakeOrderPage/>} />
-    <Route path="boutique" element={<ShopPage products={catalog} onAdd={addToCart}/>} />
-    <Route path="formations" element={<ShopPage products={catalog} onAdd={addToCart} initialFilter="Formations"/>} />
-    <Route path="ebooks" element={<ShopPage products={catalog} onAdd={addToCart} initialFilter="E-books"/>} />
-    <Route path="ebook/:slug" element={<EbookPage products={catalog} onAdd={addToCart}/>} />
-    <Route path="connexion" element={<AuthPage/>} />
-    <Route path="formation/:slug" element={<CoursePage products={catalog} onAdd={addToCart}/>} />
-    <Route path="panier" element={<CartPage cart={cart} products={catalog} setCart={setCart} onPaid={paid}/>} />
-    <Route path="paiement/retour" element={<PaymentReturnPage onConfirmed={confirmPayment}/>} />
-    <Route path="achats" element={<CustomerAccountPage view="purchases"/>} />
-    <Route path="compte" element={<CustomerAccountPage/>} />
-    <Route path="article/:slug" element={<ArticleRoute stories={stories}/>} />
-    <Route path="journal" element={<JournalPage stories={stories}/>} />
-    <Route path="*" element={<div className="page-content empty-state"><h1>Cette page n’existe pas.</h1><Link to="/" className="button button-primary">Retour à l’accueil</Link></div>} />
-  </Route></Routes><Toast message={toast}/></>;
+  return <><Routes>
+    <Route element={<Frame count={count} email={auth.email}/>}>
+      <Route index element={<HomePage products={catalog} stories={stories} reviews={reviews} onAdd={addToCart} onReview={submitReview}/>} />
+      <Route path="commande-gateau" element={<CakeOrderPage/>} />
+      <Route path="boutique" element={<ShopPage products={catalog} onAdd={addToCart}/>} />
+      <Route path="formations" element={<ShopPage products={catalog} onAdd={addToCart} initialFilter="Formations"/>} />
+      <Route path="ebooks" element={<ShopPage products={catalog} onAdd={addToCart} initialFilter="E-books"/>} />
+      <Route path="ebook/:slug" element={<EbookPage products={catalog} onAdd={addToCart}/>} />
+      <Route path="connexion" element={<AuthPage/>} />
+      <Route path="formation/:slug" element={<CoursePage products={catalog} onAdd={addToCart}/>} />
+      <Route path="panier" element={<CartPage cart={cart} products={catalog} setCart={setCart} onPaid={paid}/>} />
+      <Route path="paiement/retour" element={<PaymentReturnPage onConfirmed={confirmPayment}/>} />
+      <Route path="article/:slug" element={<ArticleRoute stories={stories}/>} />
+      <Route path="journal" element={<JournalPage stories={stories}/>} />
+      <Route path="*" element={<div className="page-content empty-state"><h1>Cette page n’existe pas.</h1><Link to="/" className="button button-primary">Retour à l’accueil</Link></div>} />
+    </Route>
+    <Route path="achats" element={<Navigate to="/compte/achats" replace/>} />
+    <Route element={<AccountGate/>}>
+      <Route path="compte" element={<AccountShell/>}>
+        <Route index element={<AccountOverview/>} />
+        <Route path="achats" element={<AccountPurchases/>} />
+        <Route path="commandes" element={<AccountOrders/>} />
+        <Route path="profil" element={<AccountProfile/>} />
+        <Route path="*" element={<Navigate to="/compte" replace/>} />
+      </Route>
+    </Route>
+  </Routes><Toast message={toast}/></>;
 }
 
 function JournalPage({ stories }: { stories: Story[] }) { const [category,setCategory]=useState('Toutes'); const items=stories.filter(s=>s.status==='Publié'&&(category==='Toutes'||s.category===category)); const categories=['Toutes',...Array.from(new Set(stories.filter(s=>s.status==='Publié').map(s=>s.category)))]; return <div className="page-content"><div className="page-intro"><span className="eyebrow">SAVORA · LE JOURNAL</span><h1>Vidéos, recettes et gestes.</h1><p>Des idées pour cuisiner et apprendre à votre rythme.</p></div><div className="story-filters">{categories.map(c=><button key={c} className={`filter-pill ${category===c?'selected':''}`} onClick={()=>setCategory(c)}>{c}</button>)}</div><div className="story-grid">{items.map(story=><StoryCard story={story} key={story.id}/>)}</div><div className="newsletter-section"><div><h2>Une recette gratuite à découvrir</h2><p>Inscription de démonstration uniquement.</p></div></div></div>; }

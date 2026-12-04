@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, LockKeyhole, ShieldCheck, UserPlus, UserRound } from 'lucide-react';
-import { isAdminRole, useAuthState } from './lib/auth';
+import { useAuthState } from './lib/auth';
+import { resolvePostLoginPath } from './lib/redirect';
 import { supabase, supabaseConfigured } from './lib/supabase';
 import './auth.css';
 
@@ -10,6 +11,8 @@ type Mode = 'login' | 'signup';
 
 export function AuthPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const redirectParam = searchParams.get('redirect');
   const auth = useAuthState();
   const [mode, setMode] = useState<Mode>('login');
   const [email, setEmail] = useState('');
@@ -20,9 +23,10 @@ export function AuthPage() {
   const [busy, setBusy] = useState(false);
 
   const goTo = useCallback((role: string | null) => {
-    if (isAdminRole(role)) { window.location.assign('/admin/'); return; }
-    navigate('/compte', { replace: true });
-  }, [navigate]);
+    const target = resolvePostLoginPath({ redirect: redirectParam, role });
+    if (target === '/admin/') { window.location.assign('/admin/'); return; }
+    navigate(target, { replace: true });
+  }, [navigate, redirectParam]);
 
   useEffect(() => {
     if (auth.loading || !auth.email) return;
@@ -58,10 +62,9 @@ export function AuthPage() {
           setMode('login');
           return;
         }
-        navigate('/compte', { replace: true });
+        goTo(null);
         return;
       }
-
       const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (error) {
         setMessage('Connexion impossible. Vérifiez vos identifiants ou créez un compte.');
