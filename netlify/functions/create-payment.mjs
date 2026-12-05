@@ -123,10 +123,8 @@ export default async (request) => {
         callback_url: callbackUrl,
         merchant_reference: order.id,
         custom_metadata: { order_id: order.id },
-        customer: {
-          email,
-          phone_number: { number: phone, country: 'bj' },
-        },
+        // Pas d'objet « customer » : en sandbox, un client avec phone_number fait
+        // décliner la transaction (vérifié). Le checkout FedaPay collecte le payeur.
       }),
     });
     const transactionPayload = await transactionResponse.json().catch(() => null);
