@@ -5,28 +5,23 @@ export const db = () =>
     auth: { persistSession: false },
   });
 
-export const reply = (statusCode, body) => ({
-  statusCode,
-  headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
-  body: JSON.stringify(body),
-});
+// Netlify Functions v2 : le handler reçoit une Request web et doit renvoyer
+// une Response. Toute réponse JSON passe par ce helper.
+export const reply = (statusCode, body) =>
+  new Response(JSON.stringify(body), {
+    status: statusCode,
+    headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+  });
 
-// Netlify transmet le corps en clair pour le JSON, mais peut l'encoder en base64
-// selon le type de contenu. La signature FedaPay doit porter sur le corps brut.
-export function rawBody(event) {
-  const body = event.body || '';
-  return event.isBase64Encoded ? Buffer.from(body, 'base64').toString('utf8') : body;
-}
-
-export async function userFrom(event, client) {
-  const header = event.headers.authorization || event.headers.Authorization || '';
+export async function userFrom(request, client) {
+  const header = request.headers.get('authorization') || '';
   if (!header.startsWith('Bearer ')) return null;
   const { data } = await client.auth.getUser(header.slice(7));
   return data.user || null;
 }
 
-export async function adminOnly(event, client) {
-  const user = await userFrom(event, client);
+export async function adminOnly(request, client) {
+  const user = await userFrom(request, client);
   if (!user) return null;
   const { data } = await client.from('profiles').select('role').eq('id', user.id).maybeSingle();
   return data?.role === 'admin' ? user : null;

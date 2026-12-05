@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { db, rawBody, reply } from './_shared.mjs';
+import { db, reply } from './_shared.mjs';
 
 const TOLERANCE_SECONDS = 300;
 const PAID_STATUSES = new Set(['approved', 'approved_by_fraud', 'transferred']);
@@ -34,16 +34,16 @@ function transactionIdFrom(payload) {
   );
 }
 
-export default async (event) => {
-  if (event.httpMethod !== 'POST') return reply(405, { error: 'Méthode refusée' });
+export default async (request) => {
+  if (request.method !== 'POST') return reply(405, { error: 'Méthode refusée' });
   if (!process.env.FEDAPAY_WEBHOOK_SECRET) {
     console.error('[fedapay-webhook] FEDAPAY_WEBHOOK_SECRET absent');
     return reply(503, { error: 'Webhook non configuré' });
   }
 
-  const raw = rawBody(event);
-  const signature =
-    event.headers['x-fedapay-signature'] || event.headers['X-FEDAPAY-SIGNATURE'] || '';
+  // La signature FedaPay porte sur le corps brut tel qu'il a été envoyé.
+  const raw = await request.text();
+  const signature = request.headers.get('x-fedapay-signature') || '';
   const match = signature.match(/t=(\d+),s=([a-f0-9]+)/i);
   if (!match || Math.abs(Date.now() / 1000 - Number(match[1])) > TOLERANCE_SECONDS) {
     return reply(401, { error: 'Signature invalide' });

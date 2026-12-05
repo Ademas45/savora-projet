@@ -47,24 +47,27 @@ async function runFunction(
 ) {
   try {
     const body = await readRequestBody(req);
-    const headers: Record<string, string> = {};
+    const headers = new Headers();
     for (const [key, value] of Object.entries(req.headers)) {
-      if (Array.isArray(value)) headers[key] = value.join(',');
-      else if (typeof value === 'string') headers[key] = value;
+      if (Array.isArray(value)) headers.set(key, value.join(','));
+      else if (typeof value === 'string') headers.set(key, value);
     }
-    const event = {
-      httpMethod: req.method ?? 'GET',
+    const method = req.method ?? 'GET';
+    // Les fonctions suivent le contrat Netlify Functions v2 : Request en entrée,
+    // Response en sortie. Le middleware reproduit ce contrat en local.
+    const request = new Request(url, {
+      method,
       headers,
-      queryStringParameters: Object.fromEntries(url.searchParams.entries()),
-      body,
-    };
+      body: method === 'GET' || method === 'HEAD' ? undefined : body,
+    });
     const module = await import(`${pathToFileURL(file).href}?t=${Date.now()}`);
-    const result = await module.default(event);
-    res.statusCode = result?.statusCode ?? 200;
-    for (const [key, value] of Object.entries(result?.headers ?? {})) {
-      if (typeof value === 'string') res.setHeader(key, value);
+    const result = await module.default(request);
+    if (!(result instanceof Response)) {
+      throw new Error('La fonction doit renvoyer une Response');
     }
-    res.end(result?.body ?? '');
+    res.statusCode = result.status;
+    result.headers.forEach((value, key) => res.setHeader(key, value));
+    res.end(Buffer.from(await result.arrayBuffer()));
   } catch (error) {
     server.config.logger.error(
       `[netlify-functions-dev] ${error instanceof Error ? error.message : String(error)}`,

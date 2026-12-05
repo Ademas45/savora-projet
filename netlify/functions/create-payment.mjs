@@ -1,4 +1,4 @@
-import { db, rawBody, reply, userFrom } from './_shared.mjs';
+import { db, reply, userFrom } from './_shared.mjs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PAYMENT_METHODS = new Set(['mtn', 'moov', 'card']);
@@ -17,16 +17,16 @@ function paymentUrlFrom(payload) {
   return payload?.['v1/token']?.url ?? payload?.url ?? '';
 }
 
-export default async (event) => {
-  if (event.httpMethod !== 'POST') return reply(405, { error: 'Méthode refusée' });
+export default async (request) => {
+  if (request.method !== 'POST') return reply(405, { error: 'Méthode refusée' });
   if (!process.env.FEDAPAY_SECRET_KEY) return reply(503, { error: 'Paiement non configuré' });
 
   const client = db();
-  const user = await userFrom(event, client);
+  const user = await userFrom(request, client);
   if (!user) return reply(401, { error: 'Connexion client requise' });
 
   try {
-    const body = JSON.parse(rawBody(event) || '{}');
+    const body = JSON.parse((await request.text()) || '{}');
     const method = String(body.method || '');
     const phone = String(body.phone || '').replace(/\s/g, '');
     const email = String(body.email || user.email || '');
