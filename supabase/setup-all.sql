@@ -1,3 +1,6 @@
+-- Fichier généré par scripts/build-setup-all.mjs — ne pas modifier à la main.
+-- Exécute les migrations dans l’ordre puis les données de départ.
+
 -- ===== supabase/migrations/20261129000000_savora.sql =====
 create extension if not exists pgcrypto;
 create type public.app_role as enum ('customer','admin');
@@ -37,7 +40,7 @@ create policy ebook_admin_insert on storage.objects for insert to authenticated 
 create policy ebook_admin_delete on storage.objects for delete to authenticated using(bucket_id='ebooks-private' and public.is_admin());
 
 -- ===== supabase/migrations/20261130000000_client-space.sql =====
--- Espace client : suivi des leÃ§ons terminÃ©es et progression par formation.
+-- Espace client : suivi des leçons terminées et progression par formation.
 create table if not exists public.lesson_progress(
   id uuid primary key default gen_random_uuid(),
   customer_id uuid not null references auth.users(id) on delete cascade,
@@ -54,7 +57,7 @@ create policy lesson_progress_owner on public.lesson_progress for all to authent
   using(customer_id=auth.uid() or public.is_admin())
   with check(customer_id=auth.uid() or public.is_admin());
 
--- Lecture rÃ©servÃ©e au propriÃ©taire d'une formation (les leÃ§ons non-aperÃ§u ne sont pas lisibles par le client).
+-- Lecture réservée au propriétaire d'une formation (les leçons non-aperçu ne sont pas lisibles par le client).
 create or replace function public.get_course_progress(p_product_id uuid)
 returns table(total integer, completed integer)
 language sql stable security definer set search_path=public as $$
@@ -68,16 +71,16 @@ revoke all on function public.get_course_progress(uuid) from public,anon;
 grant execute on function public.get_course_progress(uuid) to authenticated;
 
 -- ===== supabase/migrations/20261130000001_grants.sql =====
--- PrivilÃ¨ges PostgreSQL complÃ©mentaires : les politiques RLS ne suffisent pas,
--- la table doit aussi Ãªtre accessible au rÃ´le qui appelle l'API PostgREST.
+-- Privilèges PostgreSQL complémentaires : les politiques RLS ne suffisent pas,
+-- la table doit aussi être accessible au rôle qui appelle l'API PostgREST.
 grant usage on schema public to anon, authenticated, service_role;
 
 grant select on public.categories, public.products, public.lessons, public.contents, public.app_settings to anon, authenticated;
 grant select on public.profiles, public.orders, public.order_items, public.payments, public.user_entitlements, public.purchase_access, public.customers, public.lesson_progress to authenticated;
 
--- L'administration modifie le catalogue via le navigateur (RLS rÃ©servÃ© aux admins).
+-- L'administration modifie le catalogue via le navigateur (RLS réservé aux admins).
 grant insert, update, delete on public.categories, public.products, public.lessons, public.contents, public.app_settings to authenticated;
--- Le client tient sa progression Ã  jour depuis l'espace client (RLS propriÃ©taire).
+-- Le client tient sa progression à jour depuis l'espace client (RLS propriétaire).
 grant insert, update, delete on public.lesson_progress to authenticated;
 grant update on public.profiles to authenticated;
 
@@ -85,7 +88,7 @@ grant all on all tables in schema public to service_role;
 grant all on all sequences in schema public to service_role;
 
 -- ===== supabase/migrations/20261130000002_client-signup.sql =====
--- Inscription client : profil, fiche client et commandes enregistrÃ©es avant activation du paiement.
+-- Inscription client : profil, fiche client et commandes enregistrées avant activation du paiement.
 create or replace function public.handle_user_profile() returns trigger language plpgsql security definer set search_path=public as $$
 begin
   insert into public.profiles(id,role,display_name)
@@ -105,7 +108,7 @@ end $$;
 drop trigger if exists on_auth_user_customer on auth.users;
 create trigger on_auth_user_customer after insert on auth.users for each row execute function public.handle_user_customer();
 
--- CrÃ©e une commande Â« en attente Â» sans paiement : les prix sont relus cÃ´tÃ© base,
+-- Crée une commande « en attente » sans paiement : les prix sont relus côté base,
 -- le navigateur ne peut pas les modifier.
 create or replace function public.create_client_order(p_items jsonb,p_phone text,p_email text)
 returns uuid language plpgsql security definer set search_path=public as $$
@@ -118,11 +121,11 @@ declare
   v_lines jsonb := '[]'::jsonb;
 begin
   if auth.uid() is null then raise exception 'connexion requise'; end if;
-  if nullif(trim(coalesce(p_phone,'')),'') is null then raise exception 'tÃ©lÃ©phone requis'; end if;
+  if nullif(trim(coalesce(p_phone,'')),'') is null then raise exception 'téléphone requis'; end if;
   if jsonb_typeof(p_items) <> 'array' or jsonb_array_length(p_items) < 1 or jsonb_array_length(p_items) > 20 then raise exception 'panier invalide'; end if;
   for v_item in select * from jsonb_array_elements(p_items) loop
     v_qty := nullif(v_item->>'quantity','')::integer;
-    if v_qty is null or v_qty < 1 or v_qty > 20 then raise exception 'quantitÃ© invalide'; end if;
+    if v_qty is null or v_qty < 1 or v_qty > 20 then raise exception 'quantité invalide'; end if;
     select * into v_product from public.products where slug = v_item->>'slug' and status = 'published';
     if not found then raise exception 'produit indisponible'; end if;
     v_amount := v_amount + v_product.price_xof * v_qty;
@@ -148,8 +151,8 @@ revoke all on function public.create_client_order(jsonb,text,text) from public,a
 grant execute on function public.create_client_order(jsonb,text,text) to authenticated;
 
 -- ===== supabase/migrations/20261130000003_admin-roles.sql =====
--- Deux niveaux dâ€™administration : admin (complet) et manager (sans paramÃ¨tres).
--- Le type enum historique est converti en texte pour rester compatible avec les projets dÃ©jÃ  initialisÃ©s.
+-- Deux niveaux d’administration : admin (complet) et manager (sans paramètres).
+-- Le type enum historique est converti en texte pour rester compatible avec les projets déjà initialisés.
 alter table public.profiles alter column role type text using role::text;
 alter table public.profiles drop constraint if exists profiles_role_check;
 alter table public.profiles add constraint profiles_role_check check (role in ('customer','admin','manager'));
@@ -157,20 +160,20 @@ alter table public.profiles add constraint profiles_role_check check (role in ('
 create or replace function public.is_admin() returns boolean language sql stable security definer set search_path=public as $$ select exists(select 1 from public.profiles where id=auth.uid() and role in ('admin','manager')) $$;
 create or replace function public.is_full_admin() returns boolean language sql stable security definer set search_path=public as $$ select exists(select 1 from public.profiles where id=auth.uid() and role='admin') $$;
 
--- La lecture des profils est limitÃ©e au compte lui-mÃªme, sauf pour lâ€™admin principal.
+-- La lecture des profils est limitée au compte lui-même, sauf pour l’admin principal.
 drop policy if exists profile_read_self on public.profiles;
 create policy profile_read_self on public.profiles for select to authenticated using(id=auth.uid() or public.is_full_admin());
 
--- Seul lâ€™admin principal peut modifier un rÃ´le.
+-- Seul l’admin principal peut modifier un rôle.
 drop policy if exists profile_admin_update on public.profiles;
 create policy profile_admin_update on public.profiles for update to authenticated using(public.is_full_admin()) with check(public.is_full_admin());
 
--- Les paramÃ¨tres restent rÃ©servÃ©s Ã  lâ€™admin principal ; le manager peut gÃ©rer le reste.
+-- Les paramètres restent réservés à l’admin principal ; le manager peut gérer le reste.
 drop policy if exists settings_admin on public.app_settings;
 create policy settings_admin on public.app_settings for all to authenticated using(public.is_full_admin()) with check(public.is_full_admin());
 
 -- ===== supabase/migrations/20261130000004_reviews-video-orders.sql =====
--- Avis clients, vidÃ©os uploadÃ©es, gestion commandes admin.
+-- Avis clients, vidéos uploadées, gestion commandes admin.
 
 create table if not exists public.reviews (
   id uuid primary key default gen_random_uuid(),
@@ -191,7 +194,7 @@ create policy reviews_owner_update on public.reviews for update to authenticated
 drop policy if exists reviews_admin_delete on public.reviews;
 create policy reviews_admin_delete on public.reviews for delete to authenticated using (public.is_admin());
 
--- VidÃ©os de formation uploadÃ©es directement (Supabase Storage) + aperÃ§u gratuit.
+-- Vidéos de formation uploadées directement (Supabase Storage) + aperçu gratuit.
 alter table public.products add column if not exists video_asset_path text;
 alter table public.products add column if not exists preview_video_path text;
 alter table public.lessons add column if not exists video_asset_path text;
@@ -207,7 +210,7 @@ create policy course_video_admin_delete on storage.objects for delete to authent
 drop policy if exists course_video_preview_read on storage.objects;
 create policy course_video_preview_read on storage.objects for select to anon,authenticated using (bucket_id='course-videos-private' and (storage.foldername(name))[1]='preview');
 
--- Commandes: admin peut valider/annuler; statut annulÃ© autorisÃ©.
+-- Commandes: admin peut valider/annuler; statut annulé autorisé.
 alter table public.orders drop constraint if exists orders_status_check;
 alter table public.orders add constraint orders_status_check check (status in ('pending','paid','failed','refunded','cancelled'));
 
@@ -235,21 +238,73 @@ grant select, insert, update, delete on public.reviews to authenticated;
 grant select on public.reviews to anon;
 
 -- ===== supabase/migrations/20261130000005_free-ebooks-video-access.sql =====
--- Ebooks gratuits tÃ©lÃ©chargeables, accÃ¨s vidÃ©o complet sÃ©curisÃ©, prix 0 autorisÃ©.
+-- Ebooks gratuits téléchargeables, accès vidéo complet sécurisé, prix 0 autorisé.
 
 alter table public.products drop constraint if exists products_price_xof_check;
 alter table public.products add constraint products_price_xof_check check (price_xof >= 0);
 
--- Permettre tÃ©lÃ©chargement public des ebooks gratuits publiÃ©s via signed URL (fonction cÃ´tÃ© serveur utilisera service role),
--- et lecture des aperÃ§us vidÃ©o dÃ©jÃ  couverte par policy preview.
+-- Permettre téléchargement public des ebooks gratuits publiés via signed URL (fonction côté serveur utilisera service role),
+-- et lecture des aperçus vidéo déjà couverte par policy preview.
 
--- Admin peut lire toutes les commandes y compris cancelled (dÃ©jÃ  couvert par is_admin policies).
+-- Admin peut lire toutes les commandes y compris cancelled (déjà couvert par is_admin policies).
+
+-- ===== supabase/migrations/20261203000000_audit-hardening.sql =====
+-- Durcissement des avis et clarification des politiques de stockage.
+-- Corrige les écarts relevés lors de l'audit du 2026-12-03.
+
+-- 1. Les avis sont modérés : rien n'est publié sans validation de l'atelier.
+alter table public.reviews alter column status set default 'pending';
+
+-- 2. Lecture publique limitée aux avis publiés ; l'auteur voit toujours le sien.
+drop policy if exists reviews_public_read on public.reviews;
+create policy reviews_public_read on public.reviews for select to anon,authenticated
+  using (status='published' or customer_id=auth.uid() or public.is_admin());
+
+-- 3. Un client ne peut créer qu'un avis en attente : il ne s'auto-publie pas.
+drop policy if exists reviews_owner_insert on public.reviews;
+create policy reviews_owner_insert on public.reviews for insert to authenticated
+  with check (customer_id=auth.uid() and status='pending');
+
+-- 4. Seul un administrateur peut changer le statut d'un avis.
+drop policy if exists reviews_owner_update on public.reviews;
+drop policy if exists reviews_admin_update on public.reviews;
+create policy reviews_admin_update on public.reviews for update to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+create index if not exists reviews_status_created_idx on public.reviews(status, created_at desc);
+
+-- 5. La politique de lecture des e-books est réservée aux administrateurs malgré
+--    son ancien nom : on la renomme pour que le nom reflète le comportement.
+--    Sur Supabase hébergé, storage.objects appartient à supabase_storage_admin :
+--    le rôle postgres ne peut pas la renommer. Le renommage est alors ignoré,
+--    la politique garde son ancien nom mais son comportement reste inchangé.
+do $$
+begin
+  if exists (
+    select 1 from pg_policies
+    where schemaname='storage' and tablename='objects' and policyname='ebook_owner_read'
+  ) then
+    begin
+      alter policy ebook_owner_read on storage.objects rename to ebook_admin_read;
+    exception
+      when insufficient_privilege then
+        raise notice 'ebook_owner_read non renommée : rôle non propriétaire de storage.objects';
+    end;
+  end if;
+end $$;
+
+-- ===== supabase/migrations/20261204000000_reviews-service-grant.sql =====
+-- Le rôle service_role doit pouvoir lire et modérer les avis côté serveur.
+-- La table reviews a été créée après la migration de grants globale : le
+-- « grant all on all tables » ne couvrait donc pas cette table. On applique
+-- explicitement le privilège manquant, sans élargir l'accès aux autres rôles.
+grant select, insert, update, delete on public.reviews to service_role;
 
 -- ===== supabase/seed.sql =====
--- DonnÃ©es de dÃ©part facultatives : catalogue public, journal et paramÃ¨tres.
--- Ã€ appliquer aprÃ¨s la migration : supabase db seed (CLI) ou SQL Editor.
+-- Données de départ facultatives : catalogue public, journal et paramètres.
+-- À appliquer après la migration : supabase db seed (CLI) ou SQL Editor.
 insert into public.categories(name,kind,slug) values
-  ('PÃ¢tisserie','product','patisserie'),
+  ('Pâtisserie','product','patisserie'),
   ('Formations','product','formations'),
   ('E-books','product','ebooks'),
   ('Techniques','content','techniques'),
@@ -258,33 +313,34 @@ insert into public.categories(name,kind,slug) values
 on conflict(name,kind) do nothing;
 
 insert into public.products(title,slug,product_type,price_xof,category_id,description,cover_url,status) values
-  ('MaÃ®triser le croissant','maitriser-le-croissant','formation',25000,(select id from public.categories where slug='formations'),'Du tourage Ã  la cuisson, les gestes pour un feuilletage rÃ©gulier.','/photos/croissants.jpg','published'),
-  ('Tartes de saison','tartes-de-saison','formation',18000,(select id from public.categories where slug='formations'),'Composez des tartes gÃ©nÃ©reuses avec des fruits de saison.','/photos/tarte-fruits.jpg','published'),
-  ('Pack feuilletage : cours + e-book','pack-feuilletage','formation',29900,(select id from public.categories where slug='formations'),'Formation vidÃ©o et carnet des viennoiseries rÃ©unis.','/photos/viennoiseries.jpg','published'),
-  ('Le carnet des viennoiseries','ebook-viennoiseries','ebook',8500,(select id from public.categories where slug='ebooks'),'12 recettes illustrÃ©es, pesÃ©es et guide de dÃ©pannage.','/photos/viennoiseries.jpg','published'),
-  ('Tartes maison, de A Ã  Z','ebook-tartes-maison','ebook',6500,(select id from public.categories where slug='ebooks'),'PÃ¢tes, crÃ¨mes et associations de saison.','/photos/tarte-fruits.jpg','published'),
-  ('Croissants pur beurre Â· lot de 6','croissants-pur-beurre','pastry',4500,(select id from public.categories where slug='patisserie'),'FeuilletÃ©s Ã  la main dans lâ€™atelier de Cotonou.','/photos/croissants.jpg','published'),
-  ('Tarte aux fruits frais','tarte-fruits-frais','pastry',12000,(select id from public.categories where slug='patisserie'),'PÃ¢te sablÃ©e, crÃ¨me douce et fruits frais.','/photos/tarte-fruits.jpg','published'),
-  ('GÃ¢teau de fÃªte sur mesure','gateau-signature-sur-mesure','pastry',25000,(select id from public.categories where slug='patisserie'),'Un gÃ¢teau imaginÃ© pour votre date, votre thÃ¨me et vos parts.','/photos/tarte-fruits.jpg','published')
+  ('Maîtriser le croissant','maitriser-le-croissant','formation',25000,(select id from public.categories where slug='formations'),'Du tourage à la cuisson, les gestes pour un feuilletage régulier.','/photos/croissants.jpg','published'),
+  ('Tartes de saison','tartes-de-saison','formation',18000,(select id from public.categories where slug='formations'),'Composez des tartes généreuses avec des fruits de saison.','/photos/tarte-fruits.jpg','published'),
+  ('Pack feuilletage : cours + e-book','pack-feuilletage','formation',29900,(select id from public.categories where slug='formations'),'Formation vidéo et carnet des viennoiseries réunis.','/photos/viennoiseries.jpg','published'),
+  ('Le carnet des viennoiseries','ebook-viennoiseries','ebook',8500,(select id from public.categories where slug='ebooks'),'12 recettes illustrées, pesées et guide de dépannage.','/photos/viennoiseries.jpg','published'),
+  ('Tartes maison, de A à Z','ebook-tartes-maison','ebook',6500,(select id from public.categories where slug='ebooks'),'Pâtes, crèmes et associations de saison.','/photos/tarte-fruits.jpg','published'),
+  ('Guide gratuit : les bases de la pâtisserie','guide-bases-patisserie','ebook',0,(select id from public.categories where slug='ebooks'),'Un PDF offert pour commencer : matériel, bases, températures et erreurs à éviter.','/photos/atelier-patissier.jpg','published'),
+  ('Croissants pur beurre · lot de 6','croissants-pur-beurre','pastry',4500,(select id from public.categories where slug='patisserie'),'Feuilletés à la main dans l’atelier de Cotonou.','/photos/croissants.jpg','published'),
+  ('Tarte aux fruits frais','tarte-fruits-frais','pastry',12000,(select id from public.categories where slug='patisserie'),'Pâte sablée, crème douce et fruits frais.','/photos/tarte-fruits.jpg','published'),
+  ('Gâteau de fête sur mesure','gateau-signature-sur-mesure','pastry',25000,(select id from public.categories where slug='patisserie'),'Un gâteau imaginé pour votre date, votre thème et vos parts.','/photos/tarte-fruits.jpg','published')
 on conflict(slug) do nothing;
 
 insert into public.contents(title,slug,kind,category_id,body,cover_url,status) values
-  ('Le secret dâ€™un feuilletage bien croustillant','secret-feuilletage','article',(select id from public.categories where slug='techniques'),'Le secret dâ€™un feuilletage rÃ©ussi tient Ã  la rÃ©gularitÃ© des gestes, au repos de la pÃ¢te et Ã  une tempÃ©rature maÃ®trisÃ©e. Travaillez une dÃ©trempe froide et laissez-la reposer entre chaque tour.','/photos/viennoiseries.jpg','published'),
-  ('Des fruits de saison, de belles tartes toute lâ€™annÃ©e','fruits-de-saison','article',(select id from public.categories where slug='conseils'),'Choisissez des fruits mÃ»rs mais fermes, une pÃ¢te bien cuite et une crÃ¨me lÃ©gÃ¨re pour faire Ã©voluer vos tartes au fil des saisons.','/photos/tarte-fruits.jpg','published'),
-  ('Une matinÃ©e dans notre atelier Ã  Cotonou','matinee-atelier-cotonou','vlog',(select id from public.categories where slug='coulisses'),'Un aperÃ§u des gestes du matin dans notre atelier de Cotonou.','/photos/atelier-patissier.jpg','published')
+  ('Le secret d’un feuilletage bien croustillant','secret-feuilletage','article',(select id from public.categories where slug='techniques'),'Le secret d’un feuilletage réussi tient à la régularité des gestes, au repos de la pâte et à une température maîtrisée. Travaillez une détrempe froide et laissez-la reposer entre chaque tour.','/photos/viennoiseries.jpg','published'),
+  ('Des fruits de saison, de belles tartes toute l’année','fruits-de-saison','article',(select id from public.categories where slug='conseils'),'Choisissez des fruits mûrs mais fermes, une pâte bien cuite et une crème légère pour faire évoluer vos tartes au fil des saisons.','/photos/tarte-fruits.jpg','published'),
+  ('Une matinée dans notre atelier à Cotonou','matinee-atelier-cotonou','vlog',(select id from public.categories where slug='coulisses'),'Un aperçu des gestes du matin dans notre atelier de Cotonou.','/photos/atelier-patissier.jpg','published')
 on conflict(slug) do nothing;
 
 insert into public.lessons(product_id,title,position,video_provider,video_asset_id,is_preview) values
-  ((select id from public.products where slug='maitriser-le-croissant'),'PrÃ©parer la dÃ©trempe',1,'cloudflare','demo-croissant-1',true),
-  ((select id from public.products where slug='maitriser-le-croissant'),'Beurrer et rÃ©aliser les tours',2,'cloudflare','demo-croissant-2',false),
-  ((select id from public.products where slug='maitriser-le-croissant'),'Repos et tempÃ©ratures',3,'cloudflare','demo-croissant-3',false),
-  ((select id from public.products where slug='maitriser-le-croissant'),'FaÃ§onnage et cuisson',4,'cloudflare','demo-croissant-4',false),
+  ((select id from public.products where slug='maitriser-le-croissant'),'Préparer la détrempe',1,'cloudflare','demo-croissant-1',true),
+  ((select id from public.products where slug='maitriser-le-croissant'),'Beurrer et réaliser les tours',2,'cloudflare','demo-croissant-2',false),
+  ((select id from public.products where slug='maitriser-le-croissant'),'Repos et températures',3,'cloudflare','demo-croissant-3',false),
+  ((select id from public.products where slug='maitriser-le-croissant'),'Façonnage et cuisson',4,'cloudflare','demo-croissant-4',false),
   ((select id from public.products where slug='tartes-de-saison'),'Choisir ses fruits',1,'cloudflare','demo-tarte-1',true),
-  ((select id from public.products where slug='tartes-de-saison'),'RÃ©ussir la pÃ¢te sablÃ©e',2,'cloudflare','demo-tarte-2',false),
-  ((select id from public.products where slug='tartes-de-saison'),'PrÃ©parer la crÃ¨me',3,'cloudflare','demo-tarte-3',false),
+  ((select id from public.products where slug='tartes-de-saison'),'Réussir la pâte sablée',2,'cloudflare','demo-tarte-2',false),
+  ((select id from public.products where slug='tartes-de-saison'),'Préparer la crème',3,'cloudflare','demo-tarte-3',false),
   ((select id from public.products where slug='tartes-de-saison'),'Dresser et cuire',4,'cloudflare','demo-tarte-4',false),
   ((select id from public.products where slug='pack-feuilletage'),'Les bases du feuilletage',1,'cloudflare','demo-pack-1',true),
-  ((select id from public.products where slug='pack-feuilletage'),'Les tours expliquÃ©s',2,'cloudflare','demo-pack-2',false),
+  ((select id from public.products where slug='pack-feuilletage'),'Les tours expliqués',2,'cloudflare','demo-pack-2',false),
   ((select id from public.products where slug='pack-feuilletage'),'Viennoiseries de saison',3,'cloudflare','demo-pack-3',false),
   ((select id from public.products where slug='pack-feuilletage'),'Le carnet de recettes',4,'cloudflare','demo-pack-4',false)
 on conflict(product_id,position) do nothing;
@@ -292,3 +348,4 @@ on conflict(product_id,position) do nothing;
 insert into public.app_settings(key,value) values
   ('business', '{"business_name":"SAVORA","logo_url":"/savora-logo.jpg","whatsapp":"0141568990","contact_email":"","payment_methods":["mtn","moov","card"],"delivery_zones":[]}'::jsonb)
 on conflict(key) do nothing;
+

@@ -6,3 +6,7 @@ dist/
 .env.local
 .env.*.local
 supabase/.temp/
+
+# Les PDF vendus ne doivent jamais être versionnés. Le guide gratuit reste suivi.
+supabase/seed-assets/ebooks/*.pdf
+!supabase/seed-assets/ebooks/guide-bases-patisserie.pdf

@@ -1,5 +1,28 @@
 import { createClient } from '@supabase/supabase-js';
-export const db=()=>createClient(process.env.SUPABASE_URL,process.env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false}});
-export const reply=(statusCode,body)=>({statusCode,headers:{'content-type':'application/json','cache-control':'no-store'},body:JSON.stringify(body)});
-export async function userFrom(event,client){const h=event.headers.authorization||event.headers.Authorization||'';if(!h.startsWith('Bearer '))return null;const {data}=await client.auth.getUser(h.slice(7));return data.user||null;}
-export async function adminOnly(event,client){const u=await userFrom(event,client);if(!u)return null;const {data}=await client.from('profiles').select('role').eq('id',u.id).maybeSingle();return data?.role==='admin'?u:null;}
+
+export const db = () =>
+  createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
+    auth: { persistSession: false },
+  });
+
+// Netlify Functions v2 : le handler reçoit une Request web et doit renvoyer
+// une Response. Toute réponse JSON passe par ce helper.
+export const reply = (statusCode, body) =>
+  new Response(JSON.stringify(body), {
+    status: statusCode,
+    headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
+  });
+
+export async function userFrom(request, client) {
+  const header = request.headers.get('authorization') || '';
+  if (!header.startsWith('Bearer ')) return null;
+  const { data } = await client.auth.getUser(header.slice(7));
+  return data.user || null;
+}
+
+export async function adminOnly(request, client) {
+  const user = await userFrom(request, client);
+  if (!user) return null;
+  const { data } = await client.from('profiles').select('role').eq('id', user.id).maybeSingle();
+  return data?.role === 'admin' ? user : null;
+}

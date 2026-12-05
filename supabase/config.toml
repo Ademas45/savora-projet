@@ -4,8 +4,8 @@ project_id = "savora"
 enable_signup = false
 site_url = "http://localhost:8888"
 jwt_expiry = 3600
-minimum_password_length = 12
-password_requirements = "lower_upper_letters_digits_symbols"
+minimum_password_length = 8
+password_requirements = ""
 
 [auth.rate_limit]
 email_sent = 3

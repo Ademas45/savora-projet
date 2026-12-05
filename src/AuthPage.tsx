@@ -1,66 +1,84 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, LockKeyhole, ShieldCheck, UserPlus, UserRound } from 'lucide-react';
-import { isAdminRole, useAuthState } from './lib/auth';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, Eye, EyeOff, LockKeyhole, MailCheck, UserPlus, UserRound } from 'lucide-react';
+import { useAuthState } from './lib/auth';
+import { MINIMUM_PASSWORD_LENGTH, PASSWORD_MINIMUM_MESSAGE, isPasswordLongEnough } from './lib/password';
+import { resolvePostLoginPath } from './lib/redirect';
 import { supabase, supabaseConfigured } from './lib/supabase';
 import './auth.css';
 
 type Mode = 'login' | 'signup';
+type Feedback = { kind: 'error' | 'success'; text: string } | null;
 
 export function AuthPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const redirectParam = searchParams.get('redirect');
   const auth = useAuthState();
   const [mode, setMode] = useState<Mode>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
-  const [message, setMessage] = useState('');
+  const [feedback, setFeedback] = useState<Feedback>(null);
   const [busy, setBusy] = useState(false);
+
+  const goTo = useCallback((role: string | null) => {
+    const target = resolvePostLoginPath({ redirect: redirectParam, role });
+    if (target === '/admin/') { window.location.assign('/admin/'); return; }
+    navigate(target, { replace: true });
+  }, [navigate, redirectParam]);
 
   useEffect(() => {
     if (auth.loading || !auth.email) return;
     goTo(auth.role);
-  }, [auth.loading, auth.email, auth.role]);
-
-  const goTo = (role: string | null) => {
-    if (isAdminRole(role)) { window.location.assign('/admin/'); return; }
-    navigate('/compte', { replace: true });
-  };
+  }, [auth.loading, auth.email, auth.role, goTo]);
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!supabase) return;
     setBusy(true);
-    setMessage('');
+    setFeedback(null);
     try {
       if (mode === 'signup') {
+        if (!isPasswordLongEnough(password)) {
+          setFeedback({ kind: 'error', text: PASSWORD_MINIMUM_MESSAGE });
+          return;
+        }
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
           options: { data: { display_name: name.trim(), phone: phone.trim() } },
         });
         if (error) {
-          setMessage(error.message === 'User already registered'
-            ? 'Un compte existe déjà avec cette adresse. Connectez-vous.'
-            : /429|too many|rate limit/i.test(error.message)
-              ? 'Trop de tentatives d’inscription. Réessayez dans quelques minutes.'
-              : `Inscription impossible : ${error.message}`);
+          setFeedback({
+            kind: 'error',
+            text: error.message === 'User already registered'
+              ? 'Un compte existe déjà avec cette adresse. Connectez-vous.'
+              : /429|too many|rate limit/i.test(error.message)
+                ? 'Trop de tentatives d’inscription. Réessayez dans quelques minutes.'
+                : `Inscription impossible : ${error.message}`,
+          });
           return;
         }
         if (!data.session) {
-          setMessage('Compte créé. Confirmez votre adresse e-mail depuis votre boîte de réception, puis connectez-vous.');
+          setFeedback({
+            kind: 'success',
+            text: `Compte créé. Un e-mail de vérification a été envoyé à ${email.trim()}. Ouvrez-le et cliquez sur le lien pour activer votre compte, puis connectez-vous. Pensez à vérifier vos courriers indésirables.`,
+          });
+          setPassword('');
+          setShowPassword(false);
           setMode('login');
           return;
         }
-        navigate('/compte', { replace: true });
+        goTo(null);
         return;
       }
-
       const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (error) {
-        setMessage('Connexion impossible. Vérifiez vos identifiants ou créez un compte.');
+        setFeedback({ kind: 'error', text: 'Connexion impossible. Vérifiez vos identifiants ou créez un compte.' });
         return;
       }
       const { data: profile } = await supabase.from('profiles').select('role').eq('id', data.user.id).maybeSingle();
@@ -79,8 +97,8 @@ export function AuthPage() {
     <div className="auth-card">
       <div className="auth-heading"><span className="auth-icon">{mode === 'signup' ? <UserPlus size={22}/> : <UserRound size={22}/>}</span><span className="eyebrow">ESPACE SAVORA</span><h1>{mode === 'signup' ? 'Créer un compte' : 'Bon retour parmi nous'}</h1><p>{mode === 'signup' ? 'Suivez vos commandes et accédez à vos formations et e-books.' : 'Connectez-vous pour retrouver votre espace client ou votre administration.'}</p></div>
       <div className="auth-tabs" role="tablist" aria-label="Type de compte">
-        <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'active' : ''} onClick={() => { setMode('login'); setMessage(''); }}>Se connecter</button>
-        <button type="button" role="tab" aria-selected={mode === 'signup'} className={mode === 'signup' ? 'active' : ''} onClick={() => { setMode('signup'); setMessage(''); }}>Créer un compte</button>
+        <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'active' : ''} onClick={() => { setMode('login'); setFeedback(null); }}>Se connecter</button>
+        <button type="button" role="tab" aria-selected={mode === 'signup'} className={mode === 'signup' ? 'active' : ''} onClick={() => { setMode('signup'); setFeedback(null); }}>Créer un compte</button>
       </div>
       <form className="auth-form" onSubmit={submit}>
         {mode === 'signup' && <>
@@ -88,11 +106,13 @@ export function AuthPage() {
           <label>Téléphone<input autoComplete="tel" type="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="01 90 00 00 00" required/></label>
         </>}
         <label>Adresse e-mail<input autoComplete="username" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="vous@exemple.com" required/></label>
-        <label>Mot de passe<input autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} type="password" minLength={8} value={password} onChange={e => setPassword(e.target.value)} placeholder="8 caractères minimum" required/></label>
-        {message && <p className="auth-message" role="status">{message}</p>}
+        <label>Mot de passe<span className="password-field"><input autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} type={showPassword ? 'text' : 'password'} minLength={mode === 'signup' ? MINIMUM_PASSWORD_LENGTH : undefined} value={password} onChange={e => setPassword(e.target.value)} placeholder={mode === 'signup' ? `${MINIMUM_PASSWORD_LENGTH} caractères minimum` : 'Votre mot de passe'} required/><button type="button" className="password-toggle" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'} aria-pressed={showPassword}>{showPassword ? <EyeOff size={18}/> : <Eye size={18}/>}</button></span></label>
+        {feedback && <p className={`auth-message ${feedback.kind}`} role="status">
+          {feedback.kind === 'success' && <MailCheck size={17} aria-hidden="true"/>}
+          <span>{feedback.text}</span>
+        </p>}
         <button className="button button-primary full-button" disabled={busy} type="submit">{busy ? 'Patientez…' : mode === 'signup' ? 'Créer mon compte' : 'Se connecter'} <ArrowRight size={16}/></button>
       </form>
-      <div className="auth-note"><ShieldCheck size={16}/><span>Administrateur : vous serez redirigé vers <b>l’espace privé</b>. Client : vers <b>votre espace</b>.</span></div>
       <Link to="/" className="auth-back"><ArrowLeft size={15}/> Retour à la boutique</Link>
     </div>
   </div>;

@@ -11,7 +11,12 @@
 .auth-form label{display:grid;gap:7px;color:var(--navy);font-weight:700;font-size:12px}
 .auth-form input{height:46px;border:1px solid #dfe4e9;border-radius:7px;padding:0 12px;background:#fff;font:inherit}
 .auth-message{margin:0;padding:10px 12px;border-radius:7px;background:#fff3e6;color:#8b4b00;font-size:12px;line-height:1.5}
-.auth-note{display:flex;gap:10px;align-items:flex-start;padding:12px;background:#f6f7f9;border-radius:8px;color:#667181;font-size:11px;line-height:1.5}
-.auth-note svg{flex:0 0 auto;color:var(--navy)}
+.auth-message.success{display:flex;align-items:flex-start;gap:9px;background:#e9f6ee;color:#146c43}
+.auth-message.success svg{flex:0 0 auto;margin-top:1px}
+.password-field{position:relative;display:block}
+.password-field input{width:100%;padding-right:50px}
+.password-toggle{position:absolute;top:50%;right:1px;transform:translateY(-50%);width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:6px;background:transparent;color:#5f6b7c;cursor:pointer}
+.password-toggle:hover{background:#eef1f5;color:var(--navy)}
+.password-toggle:focus-visible{outline:2px solid var(--navy);outline-offset:1px}
 .auth-back{justify-self:center;display:inline-flex;align-items:center;gap:6px;color:var(--navy);font-size:12px;font-weight:700;text-decoration:none}
 @media(max-width:600px){.auth-card{padding:22px}.auth-heading h1{font-size:26px}}
