@@ -45,8 +45,9 @@ describe('safeAccountRedirect', () => {
 });
 
 describe('resolvePostLoginPath', () => {
-  it('resolvePostLoginPath_redirect_valide_prioritaire_sur_role', () => {
-    expect(resolvePostLoginPath({ redirect: '/compte/achats', role: 'admin' })).toBe('/compte/achats');
+  it('resolvePostLoginPath_admin_prioritaire_sur_redirect_client', () => {
+    expect(resolvePostLoginPath({ redirect: '/compte/achats', role: 'admin' })).toBe('/admin/');
+    expect(resolvePostLoginPath({ redirect: '/compte/profil', role: 'manager' })).toBe('/admin/');
     expect(resolvePostLoginPath({ redirect: '/compte/profil', role: 'customer' })).toBe('/compte/profil');
   });
 
@@ -125,10 +126,10 @@ describe('safeAccountRedirect - variantes non canoniques', () => {
 });
 
 describe('resolvePostLoginPath - priorite et repli sur role', () => {
-  it('resolvePostLoginPath_chaque_section_autorisee_prime_sur_le_role', () => {
+  it('resolvePostLoginPath_chaque_section_autorisee_prime_sur_le_role_client', () => {
     const allowed = ['/compte', '/compte/achats', '/compte/commandes', '/compte/profil'];
     for (const path of allowed) {
-      expect(resolvePostLoginPath({ redirect: path, role: 'admin' })).toBe(path);
+      expect(resolvePostLoginPath({ redirect: path, role: 'admin' })).toBe('/admin/');
       expect(resolvePostLoginPath({ redirect: path, role: 'customer' })).toBe(path);
       expect(resolvePostLoginPath({ redirect: path, role: null })).toBe(path);
     }

@@ -21,9 +21,11 @@ export function safeAccountRedirect(value: string | null | undefined): AccountRe
 }
 
 /**
- * Détermine la destination après connexion : la cible demandée prime sur le
- * rôle, à condition qu'elle appartienne à la liste blanche. Sans cible valide,
- * un administrateur ou manager rejoint la console, un client son espace.
+ * Détermine la destination après connexion. Un administrateur ou manager
+ * rejoint toujours la console : sinon une déconnexion depuis l'espace client
+ * laisse `redirect=/compte` dans l'URL et renvoie l'admin dans l'espace client
+ * à la reconnexion. Un client suit la cible demandée si elle appartient à la
+ * liste blanche, sinon son espace.
  */
 export function resolvePostLoginPath({
   redirect,
@@ -32,8 +34,8 @@ export function resolvePostLoginPath({
   redirect: string | null | undefined;
   role: string | null;
 }): string {
+  if (isAdminRole(role)) return '/admin/';
   const safeRedirect = safeAccountRedirect(redirect);
   if (safeRedirect) return safeRedirect;
-  if (isAdminRole(role)) return '/admin/';
   return '/compte';
 }
