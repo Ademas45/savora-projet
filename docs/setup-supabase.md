@@ -64,7 +64,7 @@ Supprimer ensuite ces deux variables du `.env.local`. La connexion se fait sur *
 
 - Sans compte connecté : le panier crée une **commande de démonstration** dans `localStorage` (`savora-orders`, avec migration automatique depuis l’ancienne clé `damala-orders`), visible dans `Mes achats`. Aucun paiement réel, aucun accès débloqué.
 - Avec un compte client connecté et `VITE_PAYMENTS_ENABLED=false` : `Valider la commande` crée une **commande réelle en attente** dans Supabase via `create_client_order` (prix relus côté base). Elle apparaît dans `Mes commandes` et dans l’onglet **Commandes** de l’administration. Aucun accès à une formation ou un e-book tant que le paiement n’est pas confirmé.
-- Avec `VITE_PAYMENTS_ENABLED=true` et les clés `FEDAPAY_*` renseignées : le bouton redirige vers **FedaPay** via `/.netlify/functions/create-payment`. FedaPay renvoie ensuite le client vers `/paiement/retour?order=…`, qui vérifie le statut de la commande et vide le panier une fois le paiement confirmé. Le webhook `/.netlify/functions/fedapay-webhook` confirme la commande et crée les accès via `mark_order_paid` ; la page de retour utilise aussi `/.netlify/functions/verify-payment` comme vérification directe auprès de FedaPay.
+- Avec `VITE_PAYMENTS_ENABLED=true` et les clés `FEDAPAY_*` renseignées : le bouton redirige vers **FedaPay** via `/.netlify/functions/create-payment`. FedaPay renvoie ensuite le client vers `/paiement/retour?order=…`, qui relit le statut de la commande et vide le panier une fois le paiement confirmé. La confirmation est écrite exclusivement par le webhook `/.netlify/functions/fedapay-webhook`, qui appelle `mark_order_paid` et crée les accès.
 - Les avis clients sont créés avec le statut `pending` et doivent être publiés depuis `Administration → Avis`.
 - Le guide gratuit dispose de son propre PDF (`supabase/seed-assets/ebooks/guide-bases-patisserie.pdf`, généré par `node scripts/build-free-guide.mjs`). Les PDF payants ne sont pas versionnés : les placer localement dans `supabase/seed-assets/ebooks/` avant d’exécuter `scripts/seed-content.mjs`.
 
@@ -75,10 +75,11 @@ Supprimer ensuite ces deux variables du `.env.local`. La connexion se fait sur *
    - URL : `https://votre-site.netlify.app/.netlify/functions/fedapay-webhook`
    - Événements : `transaction.approved` et `transaction.transferred`. Ajouter `transaction.declined` et `transaction.canceled` si vous voulez tracer les échecs.
    - Copier le secret du point de terminaison (`wh_sandbox_...`) dans `FEDAPAY_WEBHOOK_SECRET`. Ce secret est différent de la clé API secrète.
+   Le webhook est l’unique source de confirmation : sans point de terminaison actif, la commande reste en attente et aucun accès n’est créé.
 3. Renseigner les mêmes variables dans **Netlify → Site configuration → Environment variables**, puis redéployer.
 4. `SITE_URL` doit être l’URL publique exacte du site : elle construit le retour `/paiement/retour?order=...`.
 
-Limite locale : le webhook ne peut pas joindre `http://127.0.0.1:3000` ; il ne sert donc qu’en production ou via un tunnel HTTPS. En local, la page de retour appelle `/.netlify/functions/verify-payment`, qui interroge directement FedaPay et confirme la commande. Le webhook reste nécessaire pour les paiements confirmés alors que le client ne revient pas sur le site.
+Limite locale : le webhook ne peut pas joindre `http://127.0.0.1:3000`. La confirmation exige donc un site déployé ou un tunnel HTTPS déclaré dans FedaPay. En local, la page de retour reste sur « Confirmation en attente » tant que le webhook n’a pas confirmé la commande ; l’administration peut alors valider la commande manuellement. En production, le webhook est l’unique source de confirmation : sans lui, aucun accès n’est accordé.
 
 Sécurité : les clés ne sont jamais committées. Si une clé secrète a été exposée, la révoquer dans FedaPay et en générer une nouvelle.
 

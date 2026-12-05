@@ -478,51 +478,26 @@ function PaymentReturnPage({ onConfirmed }: { onConfirmed: () => void }) {
       const { data: session } = await client.auth.getSession();
       if (!alive) return;
       if (!session.session) { setState('unavailable'); setDetail('Reconnectez-vous pour vérifier cette commande.'); return; }
-
-      let status = '';
-      let retryDetail = '';
-      try {
-        const response = await fetch('/.netlify/functions/verify-payment', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.session.access_token}` },
-          body: JSON.stringify({ orderId }),
-        });
-        const contentType = response.headers.get('content-type') || '';
-        const payload: { status?: string; error?: string } | null = contentType.includes('application/json')
-          ? await response.json().catch(() => null)
-          : null;
-        if (!alive) return;
-        if (response.status === 400 && payload) { setState('unavailable'); setDetail(payload.error || 'Référence de commande invalide.'); return; }
-        if (response.status === 401) { setState('unavailable'); setDetail('Reconnectez-vous pour vérifier cette commande.'); return; }
-        if (response.status === 404 && payload) { setState('unavailable'); setDetail('Commande introuvable ou accès non autorisé.'); return; }
-        if (response.status === 409) { setState('failed'); setDetail('La confirmation du paiement n’a pas pu être validée. Contactez l’atelier avec votre référence de commande.'); return; }
-        if (response.status === 503 && payload) { setState('unavailable'); setDetail('Le service de paiement n’est pas configuré sur ce serveur.'); return; }
-        if (response.ok && payload?.status) status = payload.status;
-        else if (payload?.error) retryDetail = payload.error;
-      } catch {
-        // Service momentanément indisponible : la boucle réessaie.
-      }
+      // La commande n'est marquée payée que par le webhook FedaPay via
+      // mark_order_paid : cette page se contente de relire son statut.
+      const { data: order, error } = await client.from('orders').select('status').eq('id', orderId).eq('customer_id', session.session.user.id).maybeSingle();
       if (!alive) return;
-
-      if (status === 'paid') {
+      if (error || !order) { setState('unavailable'); setDetail('Commande introuvable ou accès non autorisé.'); return; }
+      if (order.status === 'paid') {
         sessionStorage.removeItem('savora-pending-order');
         setState('paid');
         setDetail('Votre paiement est confirmé et vos contenus sont débloqués.');
         onConfirmed();
         return;
       }
-      if (status === 'failed') {
+      if (order.status === 'failed' || order.status === 'cancelled') {
         setState('failed');
         setDetail('Le paiement n’a pas abouti. Aucun montant n’a été débité.');
         return;
       }
       attempts += 1;
       if (attempts >= 12) { setState('pending'); setDetail('Le paiement est encore en attente de confirmation. Vérifiez votre espace client, rubrique Mes achats, dans quelques minutes.'); return; }
-      setDetail(status === 'pending'
-        ? `Paiement en cours de vérification… (${attempts}/12)`
-        : retryDetail
-          ? `${retryDetail} Nouvelle tentative… (${attempts}/12)`
-          : `Vérification momentanément indisponible… (${attempts}/12)`);
+      setDetail(`Paiement en cours de confirmation… (${attempts}/12)`);
       timer = window.setTimeout(() => { void check(); }, 5000);
     };
     void check();
