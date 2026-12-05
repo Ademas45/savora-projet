@@ -6,7 +6,8 @@
 .admin-password-toggle:focus-visible{outline:2px solid #14284b;outline-offset:1px}
 
 .admin-order-actions{display:flex;gap:8px}.admin-order-actions button{border:1px solid #d7dde5;background:#fff;border-radius:6px;padding:6px 10px;font:inherit;cursor:pointer}.admin-order footer{display:flex;justify-content:space-between;align-items:center;gap:10px}
-.admin-top-actions{display:flex;align-items:center;gap:12px}
+.admin-top-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;min-width:0;max-width:100%}
+.admin-top-actions .admin-user-label{min-width:0;overflow-wrap:anywhere}
 .admin-signout{display:none;align-items:center;gap:6px;min-height:38px;border:1px solid #dfe4e9;border-radius:7px;background:#fff;color:#14284b;font:600 11px Manrope,sans-serif;padding:0 12px;cursor:pointer}
 .admin-signout:hover{background:#f0f3f8}
 @media(max-width:600px){.admin-signout{display:inline-flex}}
