@@ -4,6 +4,11 @@ Dernière mise à jour : 2026-12-05
 
 ## Fait
 
+- 2026-12-05 — Correctif espace admin : déconnexion et actions commandes.
+  - Déconnexion : après une déconnexion depuis l'espace client, l'URL conserve `redirect=/compte` ; à la reconnexion, un administrateur était renvoyé dans l'espace client. `resolvePostLoginPath` donne désormais la priorité au rôle : admin/manager va toujours sur `/admin/`, le client suit la cible en liste blanche. Un bouton « Déconnexion » est ajouté dans l'en-tête admin (visible en mobile, où le rail est masqué).
+  - Commandes : « Valider le paiement » et « Annuler la commande » n'apparaissent plus que pour les statuts `pending` et `failed` (`canAdminActOnOrder`). Une commande `paid`, `cancelled` ou `refunded` est finale. Libellés de statut centralisés (`orderStatusLabel`).
+  - Tests : `src/lib/orderStatus.test.ts` (7 tests) et `src/lib/redirect.test.ts` mis à jour (30 tests).
+  - Validations locales : lint, typecheck, 83/83 tests, build, intégrité texte (84 fichiers).
 - 2026-12-05 — Intégration FedaPay sandbox en confirmation par webhook uniquement.
   - Fonctions Netlify migrées au runtime v2 : `_shared.mjs`, `create-payment`, `fedapay-webhook`, `secure-download`, `secure-video`, `invite-admin`.
   - Webhook sandbox 5701 actif sur `https://savora-byeni.netlify.app/.netlify/functions/fedapay-webhook`, événements `transaction.approved` et `transaction.transferred`.
