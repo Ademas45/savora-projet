@@ -840,19 +840,30 @@ insert into public.contents(title,slug,kind,category_id,body,cover_url,status) v
   ('Une matinée dans notre atelier à Cotonou','matinee-atelier-cotonou','vlog',(select id from public.categories where slug='coulisses'),'Un aperçu des gestes du matin dans notre atelier de Cotonou.','/photos/atelier-patissier.jpg','published')
 on conflict(slug) do nothing;
 
-insert into public.lessons(product_id,title,position,video_provider,video_asset_id,is_preview) values
-  ((select id from public.products where slug='maitriser-le-croissant'),'Préparer la détrempe',1,'cloudflare','demo-croissant-1',true),
-  ((select id from public.products where slug='maitriser-le-croissant'),'Beurrer et réaliser les tours',2,'cloudflare','demo-croissant-2',false),
-  ((select id from public.products where slug='maitriser-le-croissant'),'Repos et températures',3,'cloudflare','demo-croissant-3',false),
-  ((select id from public.products where slug='maitriser-le-croissant'),'Façonnage et cuisson',4,'cloudflare','demo-croissant-4',false),
-  ((select id from public.products where slug='tartes-de-saison'),'Choisir ses fruits',1,'cloudflare','demo-tarte-1',true),
-  ((select id from public.products where slug='tartes-de-saison'),'Réussir la pâte sablée',2,'cloudflare','demo-tarte-2',false),
-  ((select id from public.products where slug='tartes-de-saison'),'Préparer la crème',3,'cloudflare','demo-tarte-3',false),
-  ((select id from public.products where slug='tartes-de-saison'),'Dresser et cuire',4,'cloudflare','demo-tarte-4',false),
-  ((select id from public.products where slug='pack-feuilletage'),'Les bases du feuilletage',1,'cloudflare','demo-pack-1',true),
-  ((select id from public.products where slug='pack-feuilletage'),'Les tours expliqués',2,'cloudflare','demo-pack-2',false),
-  ((select id from public.products where slug='pack-feuilletage'),'Viennoiseries de saison',3,'cloudflare','demo-pack-3',false),
-  ((select id from public.products where slug='pack-feuilletage'),'Le carnet de recettes',4,'cloudflare','demo-pack-4',false)
+insert into public.course_sections(product_id,title,position)
+select p.id,'Programme',1
+from public.products p
+where p.slug in ('maitriser-le-croissant','tartes-de-saison','pack-feuilletage')
+on conflict(product_id,position) do nothing;
+
+insert into public.lessons(product_id,section_id,title,position,video_provider,video_asset_id,is_preview)
+select p.id, s.id, v.title, v.position, 'cloudflare', v.video_asset_id, v.is_preview
+from (values
+  ('maitriser-le-croissant','Préparer la détrempe',1,'demo-croissant-1',true),
+  ('maitriser-le-croissant','Beurrer et réaliser les tours',2,'demo-croissant-2',false),
+  ('maitriser-le-croissant','Repos et températures',3,'demo-croissant-3',false),
+  ('maitriser-le-croissant','Façonnage et cuisson',4,'demo-croissant-4',false),
+  ('tartes-de-saison','Choisir ses fruits',1,'demo-tarte-1',true),
+  ('tartes-de-saison','Réussir la pâte sablée',2,'demo-tarte-2',false),
+  ('tartes-de-saison','Préparer la crème',3,'demo-tarte-3',false),
+  ('tartes-de-saison','Dresser et cuire',4,'demo-tarte-4',false),
+  ('pack-feuilletage','Les bases du feuilletage',1,'demo-pack-1',true),
+  ('pack-feuilletage','Les tours expliqués',2,'demo-pack-2',false),
+  ('pack-feuilletage','Viennoiseries de saison',3,'demo-pack-3',false),
+  ('pack-feuilletage','Le carnet de recettes',4,'demo-pack-4',false)
+) as v(slug,title,position,video_asset_id,is_preview)
+join public.products p on p.slug = v.slug
+join public.course_sections s on s.product_id = p.id and s.position = 1
 on conflict(product_id,position) do nothing;
 
 insert into public.app_settings(key,value) values
