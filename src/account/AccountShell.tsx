@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import type { LucideIcon } from 'lucide-react';
-import { ArrowLeft, ArrowUpRight, BookOpen, Home, LockKeyhole, LogOut, Package, UserRound } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, BookOpen, GraduationCap, Home, LockKeyhole, LogOut, Package, UserRound } from 'lucide-react';
 import { isAdminRole } from '../lib/auth';
 import { ACCOUNT_SECTIONS, findAccountSection } from './accountUtils';
 import type { AccountSectionKey } from './accountUtils';
@@ -10,6 +10,7 @@ import { useAccountData } from './useAccountData';
 const sectionIcons: Record<AccountSectionKey, LucideIcon> = {
   overview: Home,
   purchases: BookOpen,
+  formations: GraduationCap,
   orders: Package,
   profile: UserRound,
 };

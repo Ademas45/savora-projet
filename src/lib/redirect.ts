@@ -1,23 +1,28 @@
 import { isAdminRole } from './auth';
 
 /**
- * Liste blanche exacte des cibles autorisées après connexion.
- * Aucun préfixe, aucun paramètre, aucune casse alternative : la comparaison
- * est stricte pour fermer toute redirection ouverte.
+ * Liste blanche des cibles autorisées après connexion.
+ * Les rubriques sont comparées exactement ; seul le lecteur de cours accepte
+ * un identifiant de formation UUID, contrôlé par un motif strict.
  */
 export const ACCOUNT_REDIRECT_PATHS = [
   '/compte',
   '/compte/achats',
+  '/compte/formations',
   '/compte/commandes',
   '/compte/profil',
 ] as const;
 
 export type AccountRedirectPath = (typeof ACCOUNT_REDIRECT_PATHS)[number];
 
-export function safeAccountRedirect(value: string | null | undefined): AccountRedirectPath | null {
+const COURSE_PLAYER_PATTERN =
+  /^\/compte\/formations\/[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+export function safeAccountRedirect(value: string | null | undefined): string | null {
   if (!value) return null;
-  const isAllowed = (ACCOUNT_REDIRECT_PATHS as readonly string[]).includes(value);
-  return isAllowed ? (value as AccountRedirectPath) : null;
+  if ((ACCOUNT_REDIRECT_PATHS as readonly string[]).includes(value)) return value;
+  if (COURSE_PLAYER_PATTERN.test(value)) return value;
+  return null;
 }
 
 /**

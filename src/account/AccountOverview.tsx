@@ -1,6 +1,6 @@
 import { ArrowRight, BookOpen } from 'lucide-react';
 import { Link, useOutletContext } from 'react-router-dom';
-import { slugify } from '../lib/slug';
+import { lessonProgressPercent } from '../lib/course';
 import { AccountError, AccountLoading } from './AccountShell';
 import type { AccountData } from './useAccountData';
 
@@ -39,7 +39,7 @@ export function AccountOverview() {
           ? <div className="account-purchases">
             {formations.map(item => {
               const itemProgress = account.progress[item.product_id];
-              const percent = itemProgress?.total ? Math.round((itemProgress.completed / itemProgress.total) * 100) : 0;
+              const percent = itemProgress ? lessonProgressPercent(itemProgress.completed, itemProgress.total) : 0;
               return <article className="account-row" key={item.product_id}>
                 <BookOpen size={20}/>
                 <div>
@@ -47,7 +47,7 @@ export function AccountOverview() {
                   <small>{itemProgress ? `${itemProgress.completed}/${itemProgress.total} leçons terminées` : 'Progression bientôt disponible'}</small>
                   <span className="progress-track"><span style={{ width: `${percent}%` }}/></span>
                 </div>
-                <Link to={`/formation/${slugify(item.product_title)}`} className="button button-outline">Continuer <ArrowRight size={15}/></Link>
+                <Link to={`/compte/formations/${item.product_id}`} className="button button-outline">Continuer <ArrowRight size={15}/></Link>
               </article>;
             })}
           </div>

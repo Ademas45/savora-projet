@@ -40,6 +40,7 @@ export type AccountData = {
   retryProfile: () => void;
   retryItems: () => void;
   retryOrders: () => void;
+  refreshProgress: () => void;
   saveDisplayName: (name: string) => Promise<string | null>;
   changePassword: (password: string) => Promise<string | null>;
   downloadItem: (productId: string, title: string) => Promise<string | null>;
@@ -67,6 +68,7 @@ export function useAccountData(): AccountData {
   const [profileVersion, setProfileVersion] = useState(0);
   const [itemsVersion, setItemsVersion] = useState(0);
   const [ordersVersion, setOrdersVersion] = useState(0);
+  const [progressVersion, setProgressVersion] = useState(0);
 
   useEffect(() => {
     if (!supabase) return;
@@ -171,7 +173,7 @@ export function useAccountData(): AccountData {
     };
     void loadProgress();
     return () => { alive = false; };
-  }, [items]);
+  }, [items, progressVersion]);
 
   const saveDisplayName = useCallback(async (name: string) => {
     if (!supabase || !userId) return 'Session indisponible. Reconnectez-vous pour modifier votre profil.';
@@ -243,6 +245,7 @@ export function useAccountData(): AccountData {
     retryProfile: () => setProfileVersion(version => version + 1),
     retryItems: () => setItemsVersion(version => version + 1),
     retryOrders: () => setOrdersVersion(version => version + 1),
+    refreshProgress: () => setProgressVersion(version => version + 1),
     saveDisplayName,
     changePassword,
     downloadItem,

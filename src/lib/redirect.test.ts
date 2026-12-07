@@ -3,10 +3,21 @@ import { resolvePostLoginPath, safeAccountRedirect } from './redirect';
 
 describe('safeAccountRedirect', () => {
   it('safeAccountRedirect_chemins_autorises_retourne_le_chemin', () => {
-    const allowed = ['/compte', '/compte/achats', '/compte/commandes', '/compte/profil'];
+    const allowed = ['/compte', '/compte/achats', '/compte/formations', '/compte/commandes', '/compte/profil'];
     for (const path of allowed) {
       expect(safeAccountRedirect(path)).toBe(path);
     }
+  });
+
+  it('safeAccountRedirect_lecteur_uuid_valide_retourne_le_chemin', () => {
+    const path = '/compte/formations/23eaea43-6ef2-46a4-bcae-01c2a08a93f0';
+    expect(safeAccountRedirect(path)).toBe(path);
+  });
+
+  it('safeAccountRedirect_lecteur_identifiant_invalide_rejette', () => {
+    expect(safeAccountRedirect('/compte/formations/../admin')).toBeNull();
+    expect(safeAccountRedirect('/compte/formations/pas-un-uuid')).toBeNull();
+    expect(safeAccountRedirect('/compte/formations/23eaea43-6ef2-46a4-bcae-01c2a08a93f0/extra')).toBeNull();
   });
 
   it('safeAccountRedirect_url_protocol_relative_rejette', () => {
@@ -127,7 +138,7 @@ describe('safeAccountRedirect - variantes non canoniques', () => {
 
 describe('resolvePostLoginPath - priorite et repli sur role', () => {
   it('resolvePostLoginPath_chaque_section_autorisee_prime_sur_le_role_client', () => {
-    const allowed = ['/compte', '/compte/achats', '/compte/commandes', '/compte/profil'];
+    const allowed = ['/compte', '/compte/achats', '/compte/formations', '/compte/commandes', '/compte/profil'];
     for (const path of allowed) {
       expect(resolvePostLoginPath({ redirect: path, role: 'admin' })).toBe('/admin/');
       expect(resolvePostLoginPath({ redirect: path, role: 'customer' })).toBe(path);

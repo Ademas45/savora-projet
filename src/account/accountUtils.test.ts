@@ -69,10 +69,10 @@ afterEach(() => {
 });
 
 describe('ACCOUNT_SECTIONS', () => {
-  it('ACCOUNT_SECTIONS_quatre_sections_cles_et_chemins_uniques', () => {
-    expect(ACCOUNT_SECTIONS).toHaveLength(4);
-    expect(new Set(ACCOUNT_SECTIONS.map(section => section.key)).size).toBe(4);
-    expect(new Set(ACCOUNT_SECTIONS.map(section => section.path)).size).toBe(4);
+  it('ACCOUNT_SECTIONS_cinq_sections_cles_et_chemins_uniques', () => {
+    expect(ACCOUNT_SECTIONS).toHaveLength(5);
+    expect(new Set(ACCOUNT_SECTIONS.map(section => section.key)).size).toBe(5);
+    expect(new Set(ACCOUNT_SECTIONS.map(section => section.path)).size).toBe(5);
     expect(ACCOUNT_SECTIONS[0].path).toBe('/compte');
   });
 
@@ -80,6 +80,7 @@ describe('ACCOUNT_SECTIONS', () => {
     expect([...ACCOUNT_REDIRECT_PATHS]).toEqual([
       '/compte',
       '/compte/achats',
+      '/compte/formations',
       '/compte/commandes',
       '/compte/profil',
     ]);
@@ -97,7 +98,12 @@ describe('findAccountSection', () => {
   it('findAccountSection_slash_final_retourne_la_section', () => {
     expect(findAccountSection('/compte/')).toBe(ACCOUNT_SECTIONS[0]);
     expect(findAccountSection('/compte/achats/')).toBe(ACCOUNT_SECTIONS[1]);
-    expect(findAccountSection('/compte/profil///')).toBe(ACCOUNT_SECTIONS[3]);
+    expect(findAccountSection('/compte/profil///')).toBe(ACCOUNT_SECTIONS[4]);
+  });
+
+  it('findAccountSection_sous_route_du_lecteur_retourne_mes_formations', () => {
+    const formations = ACCOUNT_SECTIONS.find(section => section.key === 'formations');
+    expect(findAccountSection('/compte/formations/23eaea43-6ef2-46a4-bcae-01c2a08a93f0')).toBe(formations);
   });
 
   it('findAccountSection_route_inconnue_retourne_vue_ensemble', () => {

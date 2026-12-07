@@ -1,9 +1,17 @@
 # BACKLOG — SAVORA
 
-Dernière mise à jour : 2026-12-05
+Dernière mise à jour : 2026-12-07
 
 ## Fait
 
+- 2026-12-07 — Formations en ligne : modules, leçons vidéo et reprise de progression (branche `feat/cours-en-ligne`).
+  - Migration `supabase/migrations/20261207000000_course-modules.sql` : table `course_sections`, colonnes `lessons.section_id/description/duration_seconds`, colonnes `lesson_progress.position_seconds/last_viewed_at/completed_at`, RLS, RPC `has_course_access`, `get_course_curriculum`, `set_lesson_completed`, `save_lesson_position`, `reorder_course_content` et `get_course_progress` mise à jour. Backfill d'un module « Programme » pour les leçons existantes et nettoyage des identifiants vidéo `demo-*`.
+  - Lecteur `/compte/formations/:productId` : reprise à la dernière position, sauvegarde pendant la lecture et à la sortie, marquage automatique en fin de vidéo, bouton manuel, navigation précédente/suivante, états chargement, vidéo absente, erreur et accès non confirmé. Repli sur la vidéo complète de la formation quand une leçon n'a pas encore sa vidéo.
+  - Page publique de formation : programme par modules, durées, aperçus gratuits, progression et lien « Reprendre mon cours ».
+  - Administration : onglet Formations avec CRUD des modules, création et édition des leçons, déplacement d'une leçon entre modules, téléversement/remplacement de la vidéo par leçon, ouverture en aperçu, réordonnancement et suppression nettoie aussi les vidéos du stockage.
+  - Sécurité : `secure-lesson-video` réserve les leçons complètes aux sessions avec achat payé confirmé, laisse les aperçus publics et autorise la prévisualisation aux rôles admin et manager.
+  - Correctifs de revue : le déplacement d'une leçon ne se fait plus annuler par le tri des anciennes positions ; manager autorisé comme dans `is_admin()` ; position de lecture sauvegardée avant changement de leçon ; repli d'aperçu pris en compte dans `has_video`.
+  - Validations locales : lint, typecheck, 100/100 tests, build, intégrité texte (87 fichiers). Application de la migration et QA runtime en attente.
 - 2026-12-05 — Correctif espace admin : déconnexion et actions commandes.
   - Déconnexion : après une déconnexion depuis l'espace client, l'URL conserve `redirect=/compte` ; à la reconnexion, un administrateur était renvoyé dans l'espace client. `resolvePostLoginPath` donne désormais la priorité au rôle : admin/manager va toujours sur `/admin/`, le client suit la cible en liste blanche. Un bouton « Déconnexion » est ajouté dans l'en-tête admin (visible en mobile, où le rail est masqué).
   - Commandes : « Valider le paiement » et « Annuler la commande » n'apparaissent plus que pour les statuts `pending` et `failed` (`canAdminActOnOrder`). Une commande `paid`, `cancelled` ou `refunded` est finale. Libellés de statut centralisés (`orderStatusLabel`).
@@ -21,6 +29,7 @@ Dernière mise à jour : 2026-12-05
 
 ## En cours
 
+- Formations en ligne : appliquer la migration `20261207000000_course-modules.sql` dans le SQL Editor Supabase, puis vérifier les RPC et faire la QA runtime (admin, client de test, aperçus publics) avant commit/push et déploiement.
 - Rotation de la clé secrète FedaPay sandbox exposée pendant le diagnostic.
 
 ## A faire
@@ -36,4 +45,4 @@ Dernière mise à jour : 2026-12-05
 
 ## Bloqué
 
-- Aucun.
+- Migration cours en ligne : aucun CLI Supabase ni `psql` dans l'environnement ; l'application passe par le SQL Editor Supabase (action L8). La QA runtime du lecteur et de l'admin dépend de cette étape.

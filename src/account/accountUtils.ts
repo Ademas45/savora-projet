@@ -1,18 +1,21 @@
 import type { Order } from '../data';
 import { readStored, STORAGE_KEYS } from '../lib/storage';
 
-export type AccountSectionKey = 'overview' | 'purchases' | 'orders' | 'profile';
+export type AccountSectionKey = 'overview' | 'purchases' | 'formations' | 'orders' | 'profile';
 
 export type AccountSectionMeta = {
   key: AccountSectionKey;
   path: string;
   label: string;
   title: string;
+  /** Vrai pour les rubriques qui possèdent des sous-routes réelles. */
+  nested?: boolean;
 };
 
 export const ACCOUNT_SECTIONS: AccountSectionMeta[] = [
   { key: 'overview', path: '/compte', label: 'Vue d’ensemble', title: 'Vue d’ensemble' },
   { key: 'purchases', path: '/compte/achats', label: 'Mes achats', title: 'Mes achats' },
+  { key: 'formations', path: '/compte/formations', label: 'Mes formations', title: 'Mes formations', nested: true },
   { key: 'orders', path: '/compte/commandes', label: 'Mes commandes', title: 'Mes commandes' },
   { key: 'profile', path: '/compte/profil', label: 'Mon profil', title: 'Mon profil' },
 ];
@@ -22,7 +25,11 @@ export const DEMO_ORDERS_STORAGE_KEY = 'damala-orders';
 
 export function findAccountSection(pathname: string): AccountSectionMeta {
   const normalized = pathname.length > 1 ? pathname.replace(/\/+$/, '') : pathname;
-  return ACCOUNT_SECTIONS.find(section => section.path === normalized) ?? ACCOUNT_SECTIONS[0];
+  const exact = ACCOUNT_SECTIONS.find(section => section.path === normalized);
+  if (exact) return exact;
+  return [...ACCOUNT_SECTIONS]
+    .filter(section => section.nested && normalized.startsWith(`${section.path}/`))
+    .sort((left, right) => right.path.length - left.path.length)[0] ?? ACCOUNT_SECTIONS[0];
 }
 
 /** Écarte les entrées corrompues du stockage local avant tout rendu. */

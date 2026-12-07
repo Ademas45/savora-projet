@@ -8,16 +8,22 @@ import {
   Wallet, X,
 } from 'lucide-react';
 import { CartLine, courseDetails, defaultCourseFaq, money, Order, photos, previewVideo, Product, ProductType, Review, products as starterProducts, Story } from './data';
+import { AccountFormations } from './account/AccountFormations';
 import { AccountGate } from './account/AccountGate';
 import { AccountOrders } from './account/AccountOrders';
 import { AccountOverview } from './account/AccountOverview';
 import { AccountProfile } from './account/AccountProfile';
 import { AccountPurchases } from './account/AccountPurchases';
 import { AccountShell } from './account/AccountShell';
+import { CoursePlayer } from './account/CoursePlayer';
 import { AuthPage } from './AuthPage';
 import { EbookPage } from './EbookPage';
 import { useAuthState } from './lib/auth';
 import { cartTotal, setLineQuantity } from './lib/cart';
+import { formatLessonDuration, lessonProgressPercent } from './lib/course';
+import type { CourseCurriculum, CourseLesson } from './lib/course';
+import { fetchCourseCurriculum, fetchLessonVideo } from './lib/courseApi';
+import type { LessonVideoPayload } from './lib/courseApi';
 import { useMediaSource } from './lib/media';
 import { STORAGE_KEYS, readStored, writeStored } from './lib/storage';
 import { supabase, supabaseConfigured } from './lib/supabase';
@@ -191,11 +197,16 @@ function ShopPage({ products, onAdd, initialFilter }: { products: Product[]; onA
 function CoursePage({ products, onAdd }: { products: Product[]; onAdd: (id: string) => void }) {
   const { slug } = useParams();
   const product = products.find(item => item.slug === slug && item.category === 'Formation');
+  const courseProductId = product?.id;
   const [saved, setSaved] = useState(false);
   const [videoBusy, setVideoBusy] = useState(false);
   const [videoMsg, setVideoMsg] = useState('');
   const [fullVideoUrl, setFullVideoUrl] = useState('');
   const [previewUrl, setPreviewUrl] = useState('');
+  const [curriculum, setCurriculum] = useState<CourseCurriculum | null>(null);
+  const [previewLesson, setPreviewLesson] = useState<{ lesson: CourseLesson; video: LessonVideoPayload } | null>(null);
+  const [previewBusyId, setPreviewBusyId] = useState<string | null>(null);
+  const [previewError, setPreviewError] = useState('');
   useEffect(() => {
     let active = true;
     setPreviewUrl('');
@@ -205,11 +216,43 @@ function CoursePage({ products, onAdd }: { products: Product[]; onAdd: (id: stri
       .catch(() => undefined);
     return () => { active = false; };
   }, [product?.previewPath]);
+  useEffect(() => {
+    let active = true;
+    setCurriculum(null);
+    setPreviewLesson(null);
+    setPreviewError('');
+    if (!courseProductId || !supabase) return;
+    void fetchCourseCurriculum(courseProductId)
+      .then(data => { if (active) setCurriculum(data); })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, [courseProductId]);
   if (!product) return <div className="page-content empty-state"><h1>Formation introuvable.</h1><Link to="/formations" className="button button-primary">Voir les formations</Link></div>;
   const previewSrc = previewUrl || product.assetUrl || previewVideo;
   const isFree = (product.price ?? 0) === 0;
   const course = courseDetails[product.slug];
   const faq = course?.faq ?? defaultCourseFaq;
+  const programLessons = curriculum?.sections.reduce((total, section) => total + section.lessons.length, 0) ?? 0;
+  const accessPercent = curriculum?.product.has_access
+    ? lessonProgressPercent(curriculum.progress.completed, curriculum.progress.total)
+    : 0;
+
+  const loadLessonPreview = async (lesson: CourseLesson) => {
+    setPreviewBusyId(lesson.id);
+    setPreviewError('');
+    try {
+      const video = await fetchLessonVideo(lesson.id);
+      setPreviewLesson({ lesson, video });
+      // La vidéo de la formation cède la place à l'aperçu ; le bouton
+      // « Voir la vidéo complète » reste ainsi disponible pour revenir.
+      setFullVideoUrl('');
+    } catch (error) {
+      setPreviewError(error instanceof Error ? error.message : 'Aperçu indisponible.');
+    } finally {
+      setPreviewBusyId(null);
+    }
+  };
+
   const loadFullVideo = async (download = false) => {
     if (!supabase) { setVideoMsg('Connexion requise pour la vidéo complète.'); return; }
     setVideoBusy(true); setVideoMsg('');
@@ -225,6 +268,8 @@ function CoursePage({ products, onAdd }: { products: Product[]; onAdd: (id: stri
       if (out?.playerUrl) { window.open(out.playerUrl, '_blank', 'noopener'); return; }
       const videoUrl = out?.videoUrl;
       if (!videoUrl) throw new Error(out?.error || 'Vidéo indisponible.');
+      setPreviewLesson(null);
+      setPreviewError('');
       setFullVideoUrl(videoUrl);
       if (download) {
         const fileRes = await fetch(videoUrl);
@@ -244,24 +289,47 @@ function CoursePage({ products, onAdd }: { products: Product[]; onAdd: (id: stri
     <div className="course-layout">
       <div className="course-main">
         <div className="course-video">
-          <video
-            controls
-            playsInline
-            preload="metadata"
-            poster={product.image}
-            aria-label={fullVideoUrl ? `Vidéo complète : ${product.title}` : `Aperçu gratuit : ${product.title}`}
-            src={fullVideoUrl || previewSrc}
-            controlsList="nodownload"
-            onContextMenu={event => event.preventDefault()}
-          >
-            Votre navigateur ne prend pas en charge la lecture vidéo.
-          </video>
+          {previewLesson?.video.playerUrl
+            ? <iframe
+              className="course-video-frame"
+              src={previewLesson.video.playerUrl}
+              title={`Aperçu de la leçon ${previewLesson.lesson.title}`}
+              allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen"
+              allowFullScreen
+            />
+            : <video
+              controls
+              playsInline
+              preload="metadata"
+              poster={product.image}
+              aria-label={previewLesson
+                ? `Aperçu de la leçon : ${previewLesson.lesson.title}`
+                : fullVideoUrl
+                  ? `Vidéo complète : ${product.title}`
+                  : `Aperçu gratuit : ${product.title}`}
+              src={previewLesson?.video.videoUrl || fullVideoUrl || previewSrc}
+              controlsList="nodownload"
+              onContextMenu={event => event.preventDefault()}
+            >
+              Votre navigateur ne prend pas en charge la lecture vidéo.
+            </video>}
           <span className="video-label">
-            <CirclePlay size={14}/> {fullVideoUrl ? 'VIDÉO COMPLÈTE' : (product.previewPath ? 'APERÇU GRATUIT' : 'APERÇU')}
+            <CirclePlay size={14}/> {previewLesson
+              ? `APERÇU · ${previewLesson.lesson.title}`
+              : fullVideoUrl
+                ? 'VIDÉO COMPLÈTE'
+                : (product.previewPath ? 'APERÇU GRATUIT' : 'APERÇU')}
           </span>
           <p className="video-lock-note">
-            <LockKeyhole size={14}/> {fullVideoUrl ? 'Accès confirmé.' : isFree ? 'Vidéo complète gratuite après connexion.' : 'Vidéo complète disponible après achat confirmé.'}
+            <LockKeyhole size={14}/> {previewLesson
+              ? 'Aperçu gratuit de cette leçon.'
+              : fullVideoUrl
+                ? 'Accès confirmé.'
+                : isFree
+                  ? 'Vidéo complète gratuite après connexion.'
+                  : 'Vidéo complète disponible après achat confirmé.'}
           </p>
+          {previewError && <p className="form-message" role="status">{previewError}</p>}
         </div>
 
         <div className="course-title-row">
@@ -276,7 +344,7 @@ function CoursePage({ products, onAdd }: { products: Product[]; onAdd: (id: stri
         </div>
 
         <div className="course-facts">
-          <span><Video size={16}/> {course ? `${course.lessons.length} leçons vidéo` : 'Vidéos à la demande'}</span><i/>
+          <span><Video size={16}/> {programLessons ? `${programLessons} leçons vidéo` : course ? `${course.lessons.length} leçons vidéo` : 'Vidéos à la demande'}</span><i/>
           <span><BookOpen size={16}/> Accès à vie</span><i/>
           <span><UserRound size={16}/> Tous niveaux</span>
         </div>
@@ -296,11 +364,46 @@ function CoursePage({ products, onAdd }: { products: Product[]; onAdd: (id: stri
         </section>}
 
         {course && <section className="learn-card" aria-labelledby="course-program-title">
-          <span className="eyebrow">PROGRAMME · {course.lessons.length} LEÇONS</span>
+          <span className="eyebrow">PROGRAMME · {programLessons || course.lessons.length} LEÇONS</span>
           <h2 id="course-program-title">Ce que vous allez apprendre</h2>
-          <div className="curriculum-list">
-            {course.lessons.map((lesson, index) => <span key={lesson}>{String(index + 1).padStart(2, '0')} · {lesson}</span>)}
-          </div>
+          {curriculum?.sections.length
+            ? <div className="public-curriculum">
+              {curriculum.sections.map((section, sectionIndex) => {
+                const offset = curriculum.sections
+                  .slice(0, sectionIndex)
+                  .reduce((total, item) => total + item.lessons.length, 0);
+                return <div className="public-module" key={section.id}>
+                  <div className="public-module-head">
+                    <span className="public-module-index">{String(sectionIndex + 1).padStart(2, '0')}</span>
+                    <h3>{section.title}</h3>
+                    <small>{section.lessons.length} {section.lessons.length === 1 ? 'leçon' : 'leçons'}</small>
+                  </div>
+                  <ul>
+                    {section.lessons.map((lesson, lessonIndex) => <li key={lesson.id} className={lesson.is_preview ? 'is-preview' : ''}>
+                      <span className="public-lesson-icon">
+                        {lesson.is_preview ? <CirclePlay size={15}/> : <LockKeyhole size={14}/>}
+                      </span>
+                      <div>
+                        <b>{String(offset + lessonIndex + 1).padStart(2, '0')} · {lesson.title}</b>
+                        <small>{[
+                          formatLessonDuration(lesson.duration_seconds),
+                          lesson.is_preview ? 'Aperçu gratuit' : 'Réservé aux inscrits',
+                        ].filter(Boolean).join(' · ')}</small>
+                      </div>
+                      {lesson.is_preview && lesson.has_video && <button
+                        type="button"
+                        className="public-lesson-preview"
+                        onClick={() => void loadLessonPreview(lesson)}
+                        disabled={previewBusyId === lesson.id}
+                      >{previewBusyId === lesson.id ? 'Chargement…' : 'Regarder'}</button>}
+                    </li>)}
+                  </ul>
+                </div>;
+              })}
+            </div>
+            : <div className="curriculum-list">
+              {course.lessons.map((lesson, index) => <span key={lesson}>{String(index + 1).padStart(2, '0')} · {lesson}</span>)}
+            </div>}
           <div className="learn-list">
             {course.outcomes.map(outcome => <span key={outcome}><Check size={17}/> {outcome}</span>)}
           </div>
@@ -317,19 +420,45 @@ function CoursePage({ products, onAdd }: { products: Product[]; onAdd: (id: stri
 
       <aside className="course-aside">
         <div className="course-purchase">
-          <span className="eyebrow">{isFree ? 'GRATUIT' : 'ACCÈS ILLIMITÉ'}</span>
-          <div className="course-price">{isFree ? '0 FCFA' : money(product.price)}</div>
-          <span className="price-detail">{isFree ? 'Connexion requise · accès formation' : 'Paiement unique · accès à vie'}</span>
-          {!fullVideoUrl
-            ? <button className="button button-primary full-button" onClick={() => void loadFullVideo(false)} disabled={videoBusy}><CirclePlay size={16}/> {videoBusy ? 'Chargement…' : 'Voir la vidéo complète'}</button>
-            : <button className="button button-primary full-button" onClick={() => void loadFullVideo(true)} disabled={videoBusy}><ArrowDown size={16}/> {videoBusy ? 'Préparation…' : 'Télécharger la vidéo'}</button>}
-          {!isFree && <button className="button button-outline full-button" onClick={() => onAdd(product.id)}>Acheter la formation <ArrowRight size={16}/></button>}
+          {curriculum?.product.has_access
+            ? <>
+              <span className="eyebrow">VOTRE FORMATION</span>
+              <div className="course-access-progress">
+                <b>{curriculum.progress.completed}/{curriculum.progress.total} leçons terminées</b>
+                <span>{accessPercent} %</span>
+              </div>
+              <span
+                className="progress-track"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={accessPercent}
+                aria-label="Progression de la formation"
+              ><span style={{ width: `${accessPercent}%` }}/></span>
+              <Link to={`/compte/formations/${product.id}`} className="button button-primary full-button">
+                Reprendre mon cours <ArrowRight size={16}/>
+              </Link>
+              <Link to="/compte/achats" className="button button-outline full-button">Mes achats</Link>
+            </>
+            : <>
+              <span className="eyebrow">{isFree ? 'GRATUIT' : 'ACCÈS ILLIMITÉ'}</span>
+              <div className="course-price">{isFree ? '0 FCFA' : money(product.price)}</div>
+              <span className="price-detail">{isFree ? 'Connexion requise · accès formation' : 'Paiement unique · accès à vie'}</span>
+              {!fullVideoUrl
+                ? <button className="button button-primary full-button" onClick={() => void loadFullVideo(false)} disabled={videoBusy}><CirclePlay size={16}/> {videoBusy ? 'Chargement…' : 'Voir la vidéo complète'}</button>
+                : <button className="button button-primary full-button" onClick={() => void loadFullVideo(true)} disabled={videoBusy}><ArrowDown size={16}/> {videoBusy ? 'Préparation…' : 'Télécharger la vidéo'}</button>}
+              {!isFree && <button className="button button-outline full-button" onClick={() => onAdd(product.id)}>Acheter la formation <ArrowRight size={16}/></button>}
+            </>}
           {videoMsg && <p className="form-message" role="status">{videoMsg}</p>}
           <div className="accepted-payment">
             <span><Wallet size={16}/> MTN MoMo</span><span><Wallet size={16}/> Moov Money</span>
           </div>
           <div className="secure-note">
-            <LockKeyhole size={14}/> {isFree ? 'Vidéo accessible après connexion.' : 'Paiement confirmé requis pour la vidéo complète.'}
+            <LockKeyhole size={14}/> {curriculum?.product.has_access
+              ? 'Votre accès est actif.'
+              : isFree
+                ? 'Vidéo accessible après connexion.'
+                : 'Paiement confirmé requis pour la vidéo complète.'}
           </div>
         </div>
         <div className="course-help">
@@ -579,6 +708,8 @@ export default function App() {
       <Route path="compte" element={<AccountShell/>}>
         <Route index element={<AccountOverview/>} />
         <Route path="achats" element={<AccountPurchases/>} />
+        <Route path="formations" element={<AccountFormations/>} />
+        <Route path="formations/:productId" element={<CoursePlayer/>} />
         <Route path="commandes" element={<AccountOrders/>} />
         <Route path="profil" element={<AccountProfile/>} />
         <Route path="*" element={<Navigate to="/compte" replace/>} />

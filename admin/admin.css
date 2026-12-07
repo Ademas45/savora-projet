@@ -12,3 +12,51 @@
 .admin-signout:hover{background:#f0f3f8}
 @media(max-width:600px){.admin-signout{display:inline-flex}}
 
+
+/* Gestion des modules et leçons de formation. */
+.admin-course-manager{display:grid;gap:14px}
+.admin-course-manager>h2{margin-bottom:0}
+.admin-course-picker{display:grid;gap:6px;max-width:520px;font-size:11px;font-weight:700;color:#526077}
+.admin-course-picker select{min-height:43px;width:100%;border:1px solid #dfe4e9;border-radius:7px;padding:9px 11px;background:#fff;color:#24344b}
+.admin-course-add{max-width:none;padding-top:4px}
+.admin-course-add input{flex:1}
+.admin-course-add .admin-primary{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.admin-course-modules{display:grid;gap:16px}
+.admin-course-module{border:1px solid #e3e8ee;border-radius:9px;background:#fbfcfd;overflow:hidden}
+.admin-course-module>header{display:flex;align-items:center;gap:8px;padding:11px 12px;background:#fff;border-bottom:1px solid #e8ecf1}
+.admin-course-module>header>input{flex:1;min-width:0;min-height:38px;border:1px solid #dfe4e9;border-radius:6px;padding:7px 10px;font:700 12px Manrope,sans-serif;color:#14284b}
+.admin-course-module>header>button,.admin-course-lesson-actions>button,.admin-course-upload{border:1px solid #dfe4e9;background:#fff;color:#24344b;border-radius:6px;min-height:34px;padding:0 9px;font-size:10px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
+.admin-course-module>header>button:disabled,.admin-course-lesson-actions>button:disabled{opacity:.4;cursor:not-allowed}
+.admin-course-module>header>button.admin-danger,.admin-course-lesson-actions>button.admin-danger{color:#8d2f2f;border-color:#e6c9c9}
+.admin-course-index{display:grid;place-items:center;flex:0 0 auto;width:26px;height:26px;border-radius:50%;background:#f0f3f8;color:#526077;font-size:9px;font-weight:800}
+.admin-course-lessons{display:grid;gap:0;padding:6px 12px 0}
+.admin-course-lesson{padding:11px 0;border-bottom:1px solid #edf0f3}
+.admin-course-lesson:last-child{border-bottom:0}
+.admin-course-lesson-main{display:flex;align-items:center;gap:9px}
+.admin-course-lesson-main>div{display:grid;gap:3px;flex:1;min-width:0}
+.admin-course-lesson-main b{font-size:11px;color:#24344b;overflow-wrap:anywhere}
+.admin-course-lesson-main small{font-size:9px;color:#5f6b7c}
+.admin-course-badge{flex:0 0 auto;padding:3px 8px;border-radius:99px;background:#fbf5e9;border:1px solid #f0e4cf;color:#6f5730;font-size:8px;font-weight:700;text-transform:uppercase}
+.admin-course-lesson-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;padding-left:35px}
+.admin-course-upload{position:relative;overflow:hidden}
+.admin-course-upload input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.admin-course-badge+.admin-course-lesson-actions{padding-left:0}
+.admin-course-edit{display:grid;grid-template-columns:1fr 150px 1fr;gap:9px;margin:10px 0 2px 35px;padding:11px;border:1px solid #e3e8ee;border-radius:7px;background:#fff}
+.admin-course-edit label,.admin-course-add-lesson label{display:grid;gap:5px;font-size:10px;font-weight:700;color:#526077}
+.admin-course-edit input,.admin-course-edit select,.admin-course-edit textarea,.admin-course-add-lesson input,.admin-course-add-lesson textarea{min-height:36px;width:100%;border:1px solid #dfe4e9;border-radius:6px;padding:7px 9px;font-size:11px;color:#24344b;background:#fff}
+.admin-course-edit-full,.admin-course-add-full{grid-column:1/-1}
+.admin-course-edit .admin-check,.admin-course-add-lesson .admin-check{margin:0;font-weight:500}
+.admin-course-edit-actions{grid-column:1/-1;display:flex;gap:8px}
+.admin-course-edit-actions button[type=button]{border:1px solid #dfe4e9;background:#fff;color:#24344b;border-radius:6px;min-height:40px;padding:0 12px;font-size:10px;cursor:pointer}
+.admin-course-add-lesson{display:grid;grid-template-columns:1fr 150px;gap:9px;align-items:end;margin:8px 12px 12px;padding:12px;border:1px dashed #ccd4df;border-radius:8px;background:#fff}
+.admin-course-add-lesson>b{grid-column:1/-1;font:700 11px Manrope,sans-serif;color:#14284b}
+.admin-course-add-lesson .admin-primary{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+@media(max-width:760px){
+  .admin-course-module>header{flex-wrap:wrap}
+  .admin-course-module>header>input{flex-basis:100%;order:2}
+  .admin-course-index{order:1}
+  .admin-course-module>header>button{order:3}
+  .admin-course-lesson-actions{padding-left:0}
+  .admin-course-edit{margin-left:0;grid-template-columns:1fr}
+  .admin-course-add-lesson{grid-template-columns:1fr}
+}

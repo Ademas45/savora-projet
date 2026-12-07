@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { ArrowDown, ArrowRight, BookOpen, LockKeyhole } from 'lucide-react';
 import { Link, useOutletContext } from 'react-router-dom';
-import { slugify } from '../lib/slug';
 import { AccountError, AccountLoading } from './AccountShell';
 import type { AccountData } from './useAccountData';
 
@@ -46,7 +45,7 @@ export function AccountPurchases() {
                 >
                   <ArrowDown size={15}/> {busyId === item.product_id ? 'Préparation…' : 'Télécharger'}
                 </button>
-                : <Link to={`/formation/${slugify(item.product_title)}`} className="button button-outline">Continuer <ArrowRight size={15}/></Link>}
+                : <Link to={`/compte/formations/${item.product_id}`} className="button button-outline">Continuer <ArrowRight size={15}/></Link>}
             </article>)}
           </div>
           : <p className="account-empty"><LockKeyhole size={17}/> Aucun achat confirmé n’est associé à ce compte. Une commande en attente de paiement ne débloque pas encore ses contenus.</p>}
