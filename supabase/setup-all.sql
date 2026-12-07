@@ -383,10 +383,10 @@ alter table public.lesson_progress
   check (position_seconds >= 0);
 
 -- Les identifiants de démonstration ne correspondent à aucune vidéo réelle.
+-- Un éventuel fichier déjà téléversé (`video_asset_path`) est conservé.
 update public.lessons
 set video_provider = 'upload',
-    video_asset_id = '',
-    video_asset_path = null
+    video_asset_id = ''
 where video_asset_id like 'demo-%';
 
 -- 4. RLS des modules ----------------------------------------------------------

@@ -363,8 +363,8 @@ function CoursePage({ products, onAdd }: { products: Product[]; onAdd: (id: stri
           </div>
         </section>}
 
-        {course && <section className="learn-card" aria-labelledby="course-program-title">
-          <span className="eyebrow">PROGRAMME · {programLessons || course.lessons.length} LEÇONS</span>
+        {(course || programLessons > 0) && <section className="learn-card" aria-labelledby="course-program-title">
+          <span className="eyebrow">PROGRAMME · {programLessons || course?.lessons.length || 0} LEÇONS</span>
           <h2 id="course-program-title">Ce que vous allez apprendre</h2>
           {curriculum?.sections.length
             ? <div className="public-curriculum">
@@ -401,12 +401,14 @@ function CoursePage({ products, onAdd }: { products: Product[]; onAdd: (id: stri
                 </div>;
               })}
             </div>
-            : <div className="curriculum-list">
-              {course.lessons.map((lesson, index) => <span key={lesson}>{String(index + 1).padStart(2, '0')} · {lesson}</span>)}
-            </div>}
-          <div className="learn-list">
+            : course
+              ? <div className="curriculum-list">
+                {course.lessons.map((lesson, index) => <span key={lesson}>{String(index + 1).padStart(2, '0')} · {lesson}</span>)}
+              </div>
+              : <p className="course-subtitle">Le programme sera publié prochainement.</p>}
+          {course?.outcomes?.length ? <div className="learn-list">
             {course.outcomes.map(outcome => <span key={outcome}><Check size={17}/> {outcome}</span>)}
-          </div>
+          </div> : null}
         </section>}
 
         {course && <section className="course-includes" aria-labelledby="course-includes-title">
