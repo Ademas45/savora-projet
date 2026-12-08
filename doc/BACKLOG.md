@@ -14,6 +14,10 @@ Dernière mise à jour : 2026-12-08
   - Validations locales : lint, typecheck, 100/100 tests, build, intégrité texte (87 fichiers), puis 95 fichiers après le seed.
   - Migration appliquée le 2026-12-08 dans le SQL Editor Supabase. Contrôles REST : `get_course_curriculum` répond pour les formations publiées (`maitriser-le-croissant`, `pack-feuilletage`), retourne `null` pour le brouillon `tartes-de-saison`, aucune leçon sans module, aucun identifiant `demo-*` restant, `has_course_access` et `get_course_progress` refusés aux appels anonymes.
   - Défaut détecté après application : `service_role` n'a aucun privilège sur `course_sections`, car le grant global du projet ne couvre que les tables existantes. Migration corrective `20261208000000_course-sections-service-grant.sql`, appliquée le 2026-12-08 via le SQL Editor. Vérification REST : 3 modules (dont le brouillon `tartes-de-saison`), 12 leçons toutes rattachées, `lesson_progress` accessible au rôle serveur.
+- 2026-12-08 — Mise en production des formations (fusion `feat/cours-en-ligne` dans `main`, commit `0c3d379`).
+  - QA publique : catalogue, programmes et aperçus jouables sur les deux formations publiées ; brouillon `tartes-de-saison` invisible avec la page « Formation introuvable » ; lecteur anonyme redirigé vers la connexion ; fonction vidéo (aperçu 200, leçon complète anonyme 401, brouillon 404).
+  - QA admin : connexion, onglet Formations et programmes des trois formations, lecture du brouillon autorisée, marquage d'une leçon puis retrait fonctionnels.
+  - Correctif : `secure-video` ne reconnaissait pas le staff et exigeait le statut publié, ce qui renvoyait « Formation introuvable » sur la vidéo de secours d'un brouillon. Le contrôle staff (`isStaff`, admin ou manager) est partagé dans `_shared.mjs` et appliqué aux deux fonctions vidéo ; les autres utilisateurs gardent les contrôles inchangés (brouillon 404, achat requis 403).
 - 2026-12-05 — Correctif espace admin : déconnexion et actions commandes.
   - Déconnexion : après une déconnexion depuis l'espace client, l'URL conserve `redirect=/compte` ; à la reconnexion, un administrateur était renvoyé dans l'espace client. `resolvePostLoginPath` donne désormais la priorité au rôle : admin/manager va toujours sur `/admin/`, le client suit la cible en liste blanche. Un bouton « Déconnexion » est ajouté dans l'en-tête admin (visible en mobile, où le rail est masqué).
   - Commandes : « Valider le paiement » et « Annuler la commande » n'apparaissent plus que pour les statuts `pending` et `failed` (`canAdminActOnOrder`). Une commande `paid`, `cancelled` ou `refunded` est finale. Libellés de statut centralisés (`orderStatusLabel`).
@@ -31,7 +35,7 @@ Dernière mise à jour : 2026-12-08
 
 ## En cours
 
-- Formations en ligne : QA runtime après déploiement (admin, client de test, aperçus publics, refus d'accès) puis validation de la mise en production.
+- Formations en ligne : QA du parcours client connecté (lecture, reprise, marquage, refus d'accès sur leçon complète) avec le compte de test, puis téléversement des vraies vidéos par leçon.
 - Rotation de la clé secrète FedaPay sandbox exposée pendant le diagnostic.
 
 ## A faire

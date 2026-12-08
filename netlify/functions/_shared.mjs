@@ -26,3 +26,10 @@ export async function adminOnly(request, client) {
   const { data } = await client.from('profiles').select('role').eq('id', user.id).maybeSingle();
   return data?.role === 'admin' ? user : null;
 }
+
+// Le staff (admin ou manager) peut contrôler un contenu, y compris un brouillon.
+export async function isStaff(client, userId) {
+  if (!userId) return false;
+  const { data } = await client.from('profiles').select('role').eq('id', userId).maybeSingle();
+  return data?.role === 'admin' || data?.role === 'manager';
+}

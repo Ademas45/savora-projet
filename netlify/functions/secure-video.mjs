@@ -1,4 +1,4 @@
-import { db, reply, userFrom } from './_shared.mjs';
+import { db, reply, userFrom, isStaff } from './_shared.mjs';
 
 export default async (request) => {
   if (request.method !== 'GET') return reply(405, { error: 'Méthode refusée' });
@@ -9,38 +9,45 @@ export default async (request) => {
     .from('products')
     .select('product_type,price_xof,status,video_provider,video_asset_id,video_asset_path')
     .eq('id', id)
-    .eq('status', 'published')
     .maybeSingle();
   if (productResult.error && /video_asset_path|column/i.test(productResult.error.message)) {
     productResult = await client
       .from('products')
       .select('product_type,price_xof,status,video_provider,video_asset_id')
       .eq('id', id)
-      .eq('status', 'published')
       .maybeSingle();
   }
   const product = productResult.data;
   if (!product || product.product_type !== 'formation') {
     return reply(404, { error: 'Formation introuvable' });
   }
-  const isFree = Number(product.price_xof) === 0;
   const user = await userFrom(request, client);
-  if (!user) return reply(401, { error: 'Connexion requise' });
-  if (!isFree) {
-    const { data: entitlement } = await client
-      .from('user_entitlements')
-      .select('order_id')
-      .eq('customer_id', user.id)
-      .eq('product_id', id)
-      .maybeSingle();
-    if (!entitlement) return reply(403, { error: 'Achat confirmé requis' });
-    const { data: order } = await client
-      .from('orders')
-      .select('status')
-      .eq('id', entitlement.order_id)
-      .eq('customer_id', user.id)
-      .maybeSingle();
-    if (order?.status !== 'paid') return reply(403, { error: 'Commande non payée' });
+  const staff = await isStaff(client, user?.id);
+
+  // Un brouillon reste invisible, sauf pour le staff qui contrôle.
+  if (product.status !== 'published' && !staff) {
+    return reply(404, { error: 'Formation introuvable' });
+  }
+
+  if (!staff) {
+    const isFree = Number(product.price_xof) === 0;
+    if (!user) return reply(401, { error: 'Connexion requise' });
+    if (!isFree) {
+      const { data: entitlement } = await client
+        .from('user_entitlements')
+        .select('order_id')
+        .eq('customer_id', user.id)
+        .eq('product_id', id)
+        .maybeSingle();
+      if (!entitlement) return reply(403, { error: 'Achat confirmé requis' });
+      const { data: order } = await client
+        .from('orders')
+        .select('status')
+        .eq('id', entitlement.order_id)
+        .eq('customer_id', user.id)
+        .maybeSingle();
+      if (order?.status !== 'paid') return reply(403, { error: 'Commande non payée' });
+    }
   }
   if (product.video_asset_path) {
     const { data, error } = await client.storage

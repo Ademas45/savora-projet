@@ -1,14 +1,4 @@
-import { db, reply, userFrom } from './_shared.mjs';
-
-const isAdmin = async (client, userId) => {
-  if (!userId) return false;
-  const { data } = await client
-    .from('profiles')
-    .select('role')
-    .eq('id', userId)
-    .maybeSingle();
-  return data?.role === 'admin' || data?.role === 'manager';
-};
+import { db, reply, userFrom, isStaff } from './_shared.mjs';
 
 export default async (request) => {
   if (request.method !== 'GET') return reply(405, { error: 'Méthode refusée' });
@@ -36,10 +26,10 @@ export default async (request) => {
   }
 
   const user = await userFrom(request, client);
-  const admin = await isAdmin(client, user?.id);
+  const staff = await isStaff(client, user?.id);
 
-  // Un brouillon reste invisible, sauf pour un administrateur qui contrôle.
-  if (product.status !== 'published' && !admin) {
+  // Un brouillon reste invisible, sauf pour le staff qui contrôle.
+  if (product.status !== 'published' && !staff) {
     return reply(404, { error: 'Formation introuvable' });
   }
 
@@ -47,8 +37,8 @@ export default async (request) => {
   const isFree = Number(product.price_xof) === 0;
 
   // Un aperçu est public. Une leçon complète exige une session, puis un achat
-  // confirmé si la formation est payante. Un administrateur peut contrôler.
-  if (!preview && !admin) {
+  // confirmé si la formation est payante. Le staff peut contrôler.
+  if (!preview && !staff) {
     if (!user) return reply(401, { error: 'Connexion requise' });
     if (!isFree) {
       const { data: entitlement } = await client
