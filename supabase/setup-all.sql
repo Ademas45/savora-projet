@@ -810,6 +810,12 @@ grant insert, update, delete on public.course_sections to authenticated;
 
 commit;
 
+-- ===== supabase/migrations/20261208000000_course-sections-service-grant.sql =====
+-- La table course_sections a été créée après le grant global accordé à
+-- service_role. PostgREST refuse donc au rôle serveur l'accès à cette table.
+-- Les futures tables devront recevoir le même grant explicitement.
+grant all on public.course_sections to service_role;
+
 -- ===== supabase/seed.sql =====
 -- Données de départ facultatives : catalogue public, journal et paramètres.
 -- À appliquer après la migration : supabase db seed (CLI) ou SQL Editor.

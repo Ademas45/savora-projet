@@ -1,6 +1,6 @@
 # BACKLOG — SAVORA
 
-Dernière mise à jour : 2026-12-07
+Dernière mise à jour : 2026-12-08
 
 ## Fait
 
@@ -11,7 +11,9 @@ Dernière mise à jour : 2026-12-07
   - Administration : onglet Formations avec CRUD des modules, création et édition des leçons, déplacement d'une leçon entre modules, téléversement/remplacement de la vidéo par leçon, ouverture en aperçu, réordonnancement et suppression nettoie aussi les vidéos du stockage.
   - Sécurité : `secure-lesson-video` réserve les leçons complètes aux sessions avec achat payé confirmé, laisse les aperçus publics et autorise la prévisualisation aux rôles admin et manager.
   - Correctifs de revue : le déplacement d'une leçon ne se fait plus annuler par le tri des anciennes positions ; manager autorisé comme dans `is_admin()` ; position de lecture sauvegardée avant changement de leçon ; repli d'aperçu pris en compte dans `has_video`.
-  - Validations locales : lint, typecheck, 100/100 tests, build, intégrité texte (87 fichiers). Application de la migration et QA runtime en attente.
+  - Validations locales : lint, typecheck, 100/100 tests, build, intégrité texte (87 fichiers), puis 95 fichiers après le seed.
+  - Migration appliquée le 2026-12-08 dans le SQL Editor Supabase. Contrôles REST : `get_course_curriculum` répond pour les formations publiées (`maitriser-le-croissant`, `pack-feuilletage`), retourne `null` pour le brouillon `tartes-de-saison`, aucune leçon sans module, aucun identifiant `demo-*` restant, `has_course_access` et `get_course_progress` refusés aux appels anonymes.
+  - Défaut détecté après application : `service_role` n'a aucun privilège sur `course_sections`, car le grant global du projet ne couvre que les tables existantes. Migration corrective `20261208000000_course-sections-service-grant.sql`.
 - 2026-12-05 — Correctif espace admin : déconnexion et actions commandes.
   - Déconnexion : après une déconnexion depuis l'espace client, l'URL conserve `redirect=/compte` ; à la reconnexion, un administrateur était renvoyé dans l'espace client. `resolvePostLoginPath` donne désormais la priorité au rôle : admin/manager va toujours sur `/admin/`, le client suit la cible en liste blanche. Un bouton « Déconnexion » est ajouté dans l'en-tête admin (visible en mobile, où le rail est masqué).
   - Commandes : « Valider le paiement » et « Annuler la commande » n'apparaissent plus que pour les statuts `pending` et `failed` (`canAdminActOnOrder`). Une commande `paid`, `cancelled` ou `refunded` est finale. Libellés de statut centralisés (`orderStatusLabel`).
@@ -29,7 +31,7 @@ Dernière mise à jour : 2026-12-07
 
 ## En cours
 
-- Formations en ligne : appliquer la migration `20261207000000_course-modules.sql` dans le SQL Editor Supabase, puis vérifier les RPC et faire la QA runtime (admin, client de test, aperçus publics) avant commit/push et déploiement.
+- Formations en ligne : appliquer `grant all on public.course_sections to service_role;` (migration `20261208000000_course-sections-service-grant.sql`), puis QA runtime (admin, client de test, aperçus publics, refus d'accès) et déploiement.
 - Rotation de la clé secrète FedaPay sandbox exposée pendant le diagnostic.
 
 ## A faire
@@ -37,6 +39,7 @@ Dernière mise à jour : 2026-12-07
 - F2 : valider `payload.url` dans `src/account/useAccountData.ts`.
 - F4 : rendre le mode démo non pilotable côté client.
 - F5 : remplacer les messages d'erreur Supabase bruts par des messages maîtrisés.
+- Privilèges : le grant global `service_role` ne couvre pas les tables créées ensuite ; ajouter des privilèges par défaut pour éviter de répéter le correctif à chaque migration.
 - RLS : permettre au client de mettre à jour son `display_name` (`profile_admin_update` réservée à `is_full_admin()`).
 - Données produits : `gel` n'a pas de fichier (`ebook_asset_path` nul) ; le bouton Télécharger affiche « Fichier absent ». Renseigner les fichiers réels des e-books et du pack feuilletage.
 - Nettoyage : comptes de test e2e (`a0eef0ca...`, `b98fdcc4...`, `7172923b...`, `5016d646...`, `6dbc2fe9...`) et transactions sandbox de diagnostic.
@@ -45,4 +48,4 @@ Dernière mise à jour : 2026-12-07
 
 ## Bloqué
 
-- Migration cours en ligne : aucun CLI Supabase ni `psql` dans l'environnement ; l'application passe par le SQL Editor Supabase (action L8). La QA runtime du lecteur et de l'admin dépend de cette étape.
+- Aucun.
