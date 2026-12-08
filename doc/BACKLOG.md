@@ -13,7 +13,7 @@ Dernière mise à jour : 2026-12-08
   - Correctifs de revue : le déplacement d'une leçon ne se fait plus annuler par le tri des anciennes positions ; manager autorisé comme dans `is_admin()` ; position de lecture sauvegardée avant changement de leçon ; repli d'aperçu pris en compte dans `has_video`.
   - Validations locales : lint, typecheck, 100/100 tests, build, intégrité texte (87 fichiers), puis 95 fichiers après le seed.
   - Migration appliquée le 2026-12-08 dans le SQL Editor Supabase. Contrôles REST : `get_course_curriculum` répond pour les formations publiées (`maitriser-le-croissant`, `pack-feuilletage`), retourne `null` pour le brouillon `tartes-de-saison`, aucune leçon sans module, aucun identifiant `demo-*` restant, `has_course_access` et `get_course_progress` refusés aux appels anonymes.
-  - Défaut détecté après application : `service_role` n'a aucun privilège sur `course_sections`, car le grant global du projet ne couvre que les tables existantes. Migration corrective `20261208000000_course-sections-service-grant.sql`.
+  - Défaut détecté après application : `service_role` n'a aucun privilège sur `course_sections`, car le grant global du projet ne couvre que les tables existantes. Migration corrective `20261208000000_course-sections-service-grant.sql`, appliquée le 2026-12-08 via le SQL Editor. Vérification REST : 3 modules (dont le brouillon `tartes-de-saison`), 12 leçons toutes rattachées, `lesson_progress` accessible au rôle serveur.
 - 2026-12-05 — Correctif espace admin : déconnexion et actions commandes.
   - Déconnexion : après une déconnexion depuis l'espace client, l'URL conserve `redirect=/compte` ; à la reconnexion, un administrateur était renvoyé dans l'espace client. `resolvePostLoginPath` donne désormais la priorité au rôle : admin/manager va toujours sur `/admin/`, le client suit la cible en liste blanche. Un bouton « Déconnexion » est ajouté dans l'en-tête admin (visible en mobile, où le rail est masqué).
   - Commandes : « Valider le paiement » et « Annuler la commande » n'apparaissent plus que pour les statuts `pending` et `failed` (`canAdminActOnOrder`). Une commande `paid`, `cancelled` ou `refunded` est finale. Libellés de statut centralisés (`orderStatusLabel`).
@@ -31,7 +31,7 @@ Dernière mise à jour : 2026-12-08
 
 ## En cours
 
-- Formations en ligne : appliquer `grant all on public.course_sections to service_role;` (migration `20261208000000_course-sections-service-grant.sql`), puis QA runtime (admin, client de test, aperçus publics, refus d'accès) et déploiement.
+- Formations en ligne : QA runtime après déploiement (admin, client de test, aperçus publics, refus d'accès) puis validation de la mise en production.
 - Rotation de la clé secrète FedaPay sandbox exposée pendant le diagnostic.
 
 ## A faire
