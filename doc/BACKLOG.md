@@ -1,9 +1,16 @@
 # BACKLOG — SAVORA
 
-Dernière mise à jour : 2026-12-08
+Dernière mise à jour : 2026-12-15
 
 ## Fait
 
+- 2026-12-15 — Administration : barre de progression des téléversements vidéo.
+  - Helper `src/lib/uploadProgress.ts` : envoi XHR multipart vers Supabase Storage avec le jeton de session (même requête que le SDK : `cacheControl`, `x-upsert: false`), progression réelle bornée entre 0 et 100, messages d'erreur français (session expirée, fichier trop volumineux, refus Storage, coupure réseau, annulation, délai dépassé, configuration absente).
+  - Composant `admin/UploadProgress.tsx` : nom du fichier, pourcentage, `role="progressbar"` et `aria-valuenow` ; styles dans `admin/admin.css` avec transition désactivée sous `prefers-reduced-motion`.
+  - `AdminCourseManager` : barre de progression par leçon pendant le remplacement ou le premier téléversement, état remis à zéro en cas d'erreur, entrées désactivées pendant l'envoi.
+  - `AdminApp` : barre de progression pour « Vidéo complète » et « Aperçu gratuit » d'une formation, formulaire verrouillé pendant l'envoi.
+  - Tests : `src/lib/uploadProgress.test.ts` (15 tests : pourcentage, URL Storage, messages d'erreur, requête XHR et FormData, progression, refus, coupure, annulation, délai, session absente, configuration absente).
+  - Validations locales : lint, typecheck, 115/115 tests, build, intégrité texte (99 fichiers).
 - 2026-12-07 — Formations en ligne : modules, leçons vidéo et reprise de progression (branche `feat/cours-en-ligne`).
   - Migration `supabase/migrations/20261207000000_course-modules.sql` : table `course_sections`, colonnes `lessons.section_id/description/duration_seconds`, colonnes `lesson_progress.position_seconds/last_viewed_at/completed_at`, RLS, RPC `has_course_access`, `get_course_curriculum`, `set_lesson_completed`, `save_lesson_position`, `reorder_course_content` et `get_course_progress` mise à jour. Backfill d'un module « Programme » pour les leçons existantes et nettoyage des identifiants vidéo `demo-*`.
   - Lecteur `/compte/formations/:productId` : reprise à la dernière position, sauvegarde pendant la lecture et à la sortie, marquage automatique en fin de vidéo, bouton manuel, navigation précédente/suivante, états chargement, vidéo absente, erreur et accès non confirmé. Repli sur la vidéo complète de la formation quand une leçon n'a pas encore sa vidéo.

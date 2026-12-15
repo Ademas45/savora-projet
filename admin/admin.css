@@ -60,3 +60,13 @@
   .admin-course-edit{margin-left:0;grid-template-columns:1fr}
   .admin-course-add-lesson{grid-template-columns:1fr}
 }
+
+/* Barre de progression des téléversements vidéo. */
+.admin-upload-progress{display:grid;gap:6px;padding:10px 12px;border:1px solid #e3e8ee;border-radius:8px;background:#fff}
+.admin-course-lesson>.admin-upload-progress{margin-top:8px}
+.admin-upload-progress-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:10px;font-weight:700;color:#526077}
+.admin-upload-progress-head>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.admin-upload-progress-head>b{flex:0 0 auto;font:700 11px/1 Manrope,sans-serif;color:#14284b;font-variant-numeric:tabular-nums}
+.admin-upload-progress-track{display:block;height:8px;border-radius:99px;background:#eef1f5;overflow:hidden}
+.admin-upload-progress-track>span{display:block;height:100%;border-radius:inherit;background:#14284b;transition:width .18s ease}
+@media(prefers-reduced-motion:reduce){.admin-upload-progress-track>span{transition:none}}

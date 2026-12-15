@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { ArrowDown, ArrowUp, ClipboardCheck, Eye, FileVideo, Plus, Trash2 } from 'lucide-react';
 import type { FormEvent } from 'react';
 import type { supabase } from '../src/lib/supabase';
+import { uploadWithProgress } from '../src/lib/uploadProgress';
+import { UploadProgress } from './UploadProgress';
 
 type Client = NonNullable<typeof supabase>;
 
@@ -73,6 +75,7 @@ export function AdminCourseManager({
     isPreview: false,
   });
   const [busy, setBusy] = useState(false);
+  const [upload, setUpload] = useState<{ lessonId: string; fileName: string; percent: number } | null>(null);
 
   useEffect(() => {
     if (!selectedId && formations.length) setSelectedId(formations[0].id);
@@ -224,14 +227,22 @@ export function AdminCourseManager({
   const uploadLessonVideo = async (lesson: LessonRow, file?: File) => {
     if (!file) return;
     setBusy(true);
-    onNotice('Téléversement de la vidéo en cours…');
     const path = `lessons/${lesson.id}/${crypto.randomUUID()}/${cleanFileName(file.name)}`;
-    const { error: uploadError } = await client.storage
-      .from('course-videos-private')
-      .upload(path, file, { upsert: false, contentType: file.type || 'video/mp4' });
-    if (uploadError) {
+    setUpload({ lessonId: lesson.id, fileName: file.name, percent: 0 });
+    onNotice(`Téléversement de « ${file.name} » en cours…`);
+    try {
+      await uploadWithProgress({
+        client,
+        bucket: 'course-videos-private',
+        path,
+        file,
+        onProgress: percent => setUpload(current =>
+          current && current.lessonId === lesson.id ? { ...current, percent } : current),
+      });
+    } catch (uploadError) {
+      setUpload(null);
       setBusy(false);
-      onNotice(uploadError.message);
+      onNotice(uploadError instanceof Error ? uploadError.message : 'Téléversement impossible.');
       return;
     }
     const { error } = await client
@@ -243,6 +254,7 @@ export function AdminCourseManager({
     } else if (lesson.video_asset_path) {
       await client.storage.from('course-videos-private').remove([lesson.video_asset_path]);
     }
+    setUpload(null);
     setBusy(false);
     onNotice(error?.message ?? 'Vidéo de la leçon téléversée.');
     if (!error) await load();
@@ -311,7 +323,7 @@ export function AdminCourseManager({
     </p>
 
     <label className="admin-course-picker">Formation
-      <select value={selectedId} onChange={event => setSelectedId(event.target.value)}>
+      <select value={selectedId} disabled={busy} onChange={event => setSelectedId(event.target.value)}>
         {formations.length === 0 && <option value="">Aucune formation au catalogue</option>}
         {formations.map(formation => <option key={formation.id} value={formation.id}>{formation.title}</option>)}
       </select>
@@ -425,6 +437,12 @@ export function AdminCourseManager({
                         aria-label={`Supprimer la leçon ${lesson.title}`}
                       ><Trash2 size={14}/></button>
                     </div>
+
+                    {upload?.lessonId === lesson.id && <UploadProgress
+                      fileName={upload.fileName}
+                      percent={upload.percent}
+                      label={`Téléversement de la vidéo de la leçon ${lesson.title}`}
+                    />}
 
                     {editingLessonId === lesson.id && <form className="admin-course-edit" onSubmit={event => void saveLesson(event, lesson)}>
                       <label> Titre
