@@ -88,8 +88,6 @@ function Frame({ count, email }: { count: number; email: string | null }) {
 function ProductCard({ product, onAdd }: { product: Product; onAdd: (id: string) => void }) {
   const isCustomCake = product.id === 'cake-custom' || product.slug === 'gateau-signature-sur-mesure';
   const destination = product.category === 'Formation' ? `/formation/${product.slug}` : product.category === 'E-book' ? `/ebook/${product.slug}` : '/boutique';
-  const moreLink = product.category === 'Formation' ? '/formations' : product.category === 'E-book' ? '/ebooks' : null;
-  const moreLabel = product.category === 'Formation' ? 'Voir les autres formations' : 'Voir les autres e-books';
   const actionLabel = product.category === 'Formation' ? 'Acheter la formation' : product.category === 'E-book' ? 'Commander / Réserver' : 'Ajouter au panier';
   return <article className="product-card">
     <Link to={destination} className="product-photo"><img src={product.image} alt={product.title} loading="lazy" />{product.badge && <span className="photo-badge">{product.badge}</span>}<span className="photo-arrow"><ArrowUpRight size={16}/></span></Link>
@@ -98,10 +96,7 @@ function ProductCard({ product, onAdd }: { product: Product; onAdd: (id: string)
         ? <Link to="/commande-gateau" className="button button-outline add-button"><CakeSlice size={16}/><span>Personnaliser</span></Link>
         : product.category === 'E-book'
           ? <Link to={`/ebook/${product.slug}`} className="button button-outline add-button"><BookOpen size={16}/><span>{product.price===0 ? 'Télécharger le PDF' : 'Voir l’e-book'}</span></Link>
-          : moreLink
-            ? <Link to={moreLink} className="button button-outline add-button" onClick={() => onAdd(product.id)}><Plus size={16}/><span>{actionLabel}</span></Link>
-            : <button className="button button-outline add-button" onClick={() => onAdd(product.id)}><Plus size={16}/><span>{actionLabel}</span></button>}
-      {moreLink && <Link to={moreLink} className="product-more">{moreLabel} <ArrowRight size={14}/></Link>}
+          : <button className="button button-outline add-button" onClick={() => onAdd(product.id)}><Plus size={16}/><span>{actionLabel}</span></button>}
     </div>
   </article>;
 }

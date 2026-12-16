@@ -5,7 +5,7 @@ Dernière mise à jour : 2026-12-16
 ## Fait
 
 - 2026-12-16 — Journal (Blog / Vlog) : import photo et vidéo, lecture publique des contenus.
-  - Liens de contenu vers `/formations` et `/ebooks` retirés (accueil : bouton du héros, liens de sections, note e-books, bandeau chef ; pages de repli et espace compte). Les routes restent accessibles par URL directe et par les filtres de la boutique.
+  - Liens de contenu vers `/formations` et `/ebooks` retirés (accueil : bouton du héros, liens de sections, note e-books, bandeau chef ; cartes produits : achat par bouton sans redirection et suppression des liens « Voir les autres… » ; pages de repli et espace compte). Les routes restent accessibles par URL directe et par les filtres de la boutique.
   - Admin Journal : photo de couverture importable (bucket `product-images`) ou URL ; pour un vlog, vidéo importée dans `course-videos-private` sous `preview/vlogs/` avec barre de progression, ou URL ; champ texte clarifié (`Description du vlog` / `Texte de l’article`).
   - Public : le journal lit les `contents` publiés dans Supabase (catégorie jointe, tri par date) au lieu des seules histoires locales ; vidéo signée une heure côté client ou URL directe ; repli sur les histoires locales si aucun contenu publié.
   - Migration `supabase/migrations/20261216000000_content_video.sql` (colonne `contents.video_url`) à appliquer dans le SQL Editor Supabase.
