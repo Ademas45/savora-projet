@@ -51,6 +51,13 @@
 .admin-course-add-lesson{display:grid;grid-template-columns:1fr 150px;gap:9px;align-items:end;margin:8px 12px 12px;padding:12px;border:1px dashed #ccd4df;border-radius:8px;background:#fff}
 .admin-course-add-lesson>b{grid-column:1/-1;font:700 11px Manrope,sans-serif;color:#14284b}
 .admin-course-add-lesson .admin-primary{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.admin-course-edit .admin-course-preview-option,.admin-course-add-lesson .admin-course-preview-option{display:flex;align-items:center;gap:10px;min-height:46px;padding:8px 11px;border:1px solid #dfe4e9;border-radius:7px;background:#f8fafc;color:#24344b;font-size:10px;font-weight:500;cursor:pointer}
+.admin-course-edit .admin-course-preview-option>input,.admin-course-add-lesson .admin-course-preview-option>input{flex:0 0 auto;width:16px;height:16px;min-height:0;margin:0;padding:0;accent-color:#14284b;cursor:pointer}
+.admin-course-preview-option>span{display:grid;gap:2px;min-width:0}
+.admin-course-preview-option b{font-size:10px;font-weight:700;color:#24344b}
+.admin-course-preview-option small{font-size:9px;line-height:1.35;font-weight:400;color:#5f6b7c}
+.admin-course-edit .admin-course-preview-option:has(input:checked),.admin-course-add-lesson .admin-course-preview-option:has(input:checked){border-color:#14284b;background:#f0f3f8}
+.admin-course-edit .admin-course-preview-option:focus-within,.admin-course-add-lesson .admin-course-preview-option:focus-within{outline:2px solid #14284b;outline-offset:1px}
 @media(max-width:760px){
   .admin-course-module>header{flex-wrap:wrap}
   .admin-course-module>header>input{flex-basis:100%;order:2}

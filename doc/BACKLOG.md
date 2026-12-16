@@ -1,9 +1,13 @@
 # BACKLOG — SAVORA
 
-Dernière mise à jour : 2026-12-15
+Dernière mise à jour : 2026-12-16
 
 ## Fait
 
+- 2026-12-16 — Navigation publique et UI de l'aperçu gratuit admin.
+  - Liens `Formations` et `E-books` retirés du header, de la barre de navigation mobile basse et du pied de page ; les routes `/formations`, `/ebooks`, `/formation/:slug` et `/ebook/:slug` restent accessibles (filtres de la boutique, liens de contenu et espaces concernés inchangés).
+  - Onglet Formations de l'admin : option « Aperçu gratuit » des formulaires d'ajout et de modification d'une leçon restylée en carte alignée (case à cocher horizontale, libellé et description, état coché et focus visibles, min-height alignée sur le bouton). Corrige la case qui héritait de `display:grid` et s'empilait au-dessus de son texte.
+  - Validations locales : lint, typecheck, 115/115 tests, build, intégrité texte (99 fichiers).
 - 2026-12-15 — Administration : barre de progression des téléversements vidéo.
   - Helper `src/lib/uploadProgress.ts` : envoi XHR multipart vers Supabase Storage avec le jeton de session (même requête que le SDK : `cacheControl`, `x-upsert: false`), progression réelle bornée entre 0 et 100, messages d'erreur français (session expirée, fichier trop volumineux, refus Storage, coupure réseau, annulation, délai dépassé, configuration absente).
   - Composant `admin/UploadProgress.tsx` : nom du fichier, pourcentage, `role="progressbar"` et `aria-valuenow` ; styles dans `admin/admin.css` avec transition désactivée sous `prefers-reduced-motion`.

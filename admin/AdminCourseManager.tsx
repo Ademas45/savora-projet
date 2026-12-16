@@ -476,13 +476,16 @@ export function AdminCourseManager({
                           onChange={event => setLessonDraft(current => ({ ...current, description: event.target.value }))}
                         />
                       </label>
-                      <label className="admin-check admin-course-edit-full">
+                      <label className="admin-check admin-course-edit-full admin-course-preview-option">
                         <input
                           type="checkbox"
                           checked={lessonDraft.isPreview}
                           onChange={event => setLessonDraft(current => ({ ...current, isPreview: event.target.checked }))}
                         />
-                        Aperçu gratuit accessible sans achat
+                        <span>
+                          <b>Aperçu gratuit</b>
+                          <small>Rendre cette leçon visible avant l’achat.</small>
+                        </span>
                       </label>
                       <div className="admin-course-edit-actions">
                         <button type="submit" className="admin-primary" disabled={busy}>Enregistrer</button>
@@ -579,13 +582,16 @@ function AddLessonForm({
         onChange={event => setDraft(current => ({ ...current, description: event.target.value }))}
       />
     </label>
-    <label className="admin-check">
+    <label className="admin-check admin-course-preview-option">
       <input
         type="checkbox"
         checked={draft.isPreview}
         onChange={event => setDraft(current => ({ ...current, isPreview: event.target.checked }))}
       />
-      Aperçu gratuit
+      <span>
+        <b>Aperçu gratuit</b>
+        <small>Rendre cette leçon visible avant l’achat.</small>
+      </span>
     </label>
     <button className="admin-primary" disabled={busy}><Plus size={15}/> Créer la leçon</button>
   </form>;
