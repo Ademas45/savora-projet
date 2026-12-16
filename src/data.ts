@@ -4,7 +4,7 @@ export type Product = {
   id: string; slug: string; title: string; category: ProductType; price: number; priceLabel?: string;
   image: string; description: string; badge?: string; assetUrl?: string; previewPath?: string; hasFullVideo?: boolean;
 };
-export type Story = { id: string; slug: string; kind: 'Article' | 'Vlog'; title: string; category: string; content: string; cover: string; coverType: 'image' | 'video'; duration: string; status: 'Brouillon' | 'Publié'; createdAt: string };
+export type Story = { id: string; slug: string; kind: 'Article' | 'Vlog'; title: string; category: string; content: string; cover: string; coverType: 'image' | 'video'; video?: string; duration: string; status: 'Brouillon' | 'Publié'; createdAt: string };
 export type Order = { id: string; date: string; total: number; items: string[]; payment: string; status: string };
 export type CartLine = { productId: string; quantity: number };
 export const previewVideo = '/videos/apercu-croissant.mp4';

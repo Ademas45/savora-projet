@@ -57,7 +57,7 @@ export function AccountFormations() {
             </div>
             : <p className="account-empty">
               <GraduationCap size={17}/>
-              Aucune formation n’est associée à ce compte. <Link to="/formations">Découvrir les formations</Link>.
+              Aucune formation n’est associée à ce compte.
             </p>}
   </>;
 }

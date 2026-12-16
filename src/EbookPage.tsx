@@ -43,8 +43,8 @@ export function EbookPage({ products, onAdd }: { products: Product[]; onAdd: (id
 
   useEffect(() => { setMsg(''); }, [slug]);
 
-  if (!product) return <div className="page-content empty-state"><h1>E-book introuvable.</h1><Link to="/ebooks" className="button button-primary">Voir les e-books</Link></div>;
-  return <div className="page-content course-page"><div className="breadcrumb"><Link to="/ebooks">E-books</Link><ChevronRight size={13}/> {product.title}</div>
+  if (!product) return <div className="page-content empty-state"><h1>E-book introuvable.</h1><Link to="/" className="button button-primary">Retour à l’accueil</Link></div>;
+  return <div className="page-content course-page"><div className="breadcrumb"><Link to="/boutique">Boutique</Link><ChevronRight size={13}/> {product.title}</div>
     <div className="course-layout"><div className="course-main">
       <div className="course-video" style={{display:'grid',placeItems:'center',background:'#f5f1ea',minHeight:320}}><img src={product.image} alt={product.title} style={{maxHeight:320,objectFit:'cover',width:'100%'}}/></div>
       <span className="eyebrow">E-BOOK SAVORA</span><h1>{product.title}</h1><p className="course-subtitle">{product.description}</p>

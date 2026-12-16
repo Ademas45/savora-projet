@@ -25,6 +25,7 @@ import type { CourseCurriculum, CourseLesson } from './lib/course';
 import { fetchCourseCurriculum, fetchLessonVideo } from './lib/courseApi';
 import type { LessonVideoPayload } from './lib/courseApi';
 import { useMediaSource } from './lib/media';
+import { isExternalMediaUrl, mapContentToStory, type PublicContentRow } from './lib/journal';
 import { STORAGE_KEYS, readStored, writeStored } from './lib/storage';
 import { supabase, supabaseConfigured } from './lib/supabase';
 
@@ -117,7 +118,8 @@ function ShareButtons({ title }: { title: string }) {
 
 function StoryCard({ story }: { story: Story }) {
   const cover = useMediaSource(story.cover || photos.atelier);
-  return <article className="story-card"><div className="story-photo">{story.coverType === 'video' ? <video src={cover} muted playsInline preload="metadata"/> : <img src={cover || photos.atelier} alt="" loading="lazy"/>}<span className="story-type">{story.kind === 'Vlog' ? <><CirclePlay size={13}/> VLOG</> : <><FileText size={13}/> ARTICLE</>}</span></div><div className="story-meta"><span>{story.category}</span><span>·</span><span>{story.duration}</span></div><h3>{story.title}</h3><Link to={`/article/${story.slug}`} className="story-read">Lire l’histoire <ArrowRight size={15}/></Link></article>;
+  const video = useMediaSource(story.video || '');
+  return <article className="story-card"><div className="story-photo">{video || story.coverType === 'video' ? <video src={video || cover} poster={video && story.cover ? story.cover : undefined} muted playsInline preload="metadata"/> : <img src={cover || photos.atelier} alt="" loading="lazy"/>}<span className="story-type">{story.kind === 'Vlog' ? <><CirclePlay size={13}/> VLOG</> : <><FileText size={13}/> ARTICLE</>}</span></div><div className="story-meta"><span>{story.category}</span><span>·</span><span>{story.duration}</span></div><h3>{story.title}</h3><Link to={`/article/${story.slug}`} className="story-read">Lire l’histoire <ArrowRight size={15}/></Link></article>;
 }
 
 function HomePage({ products, stories, reviews, onAdd, onReview }: { products: Product[]; stories: Story[]; reviews: Review[]; onAdd: (id: string) => void; onReview: (rating: number, text: string) => Promise<string> }) {
@@ -137,7 +139,7 @@ function HomePage({ products, stories, reviews, onAdd, onReview }: { products: P
       <div className="hero-copy"><span className="hero-kicker"><span className="kicker-dot"/> L’ATELIER SAVORA · FORMATIONS CULINAIRES</span>
         <h1>Un gâteau pensé<br/>pour votre <em>moment.</em></h1>
         <p className="hero-description">Créations sur mesure, douceurs de saison et savoir-faire à apprendre à votre rythme.</p>
-        <div className="hero-actions"><Link to="/commande-gateau" className="button button-primary">Commander un gâteau <ArrowRight size={17}/></Link><Link to="/formations" className="button button-light">Découvrir les formations <ArrowUpRight size={16}/></Link></div>
+        <div className="hero-actions"><Link to="/commande-gateau" className="button button-primary">Commander un gâteau <ArrowRight size={17}/></Link></div>
       </div><div className="hero-image-caption"><span className="caption-line"/><span>Gestes d’atelier · vidéo de démonstration</span></div>
     </section>
     <section className="home-proof trust-proof"><div><b>Paiement Mobile Money</b><span>MTN MoMo · Moov Money</span></div><i/><div><b>Formations à votre rythme</b><span>Accès illimité après achat</span></div><i/><div><b>Livraison à Cotonou</b><span>zones à confirmer</span></div></section>
@@ -146,16 +148,15 @@ function HomePage({ products, stories, reviews, onAdd, onReview }: { products: P
       <div className="gallery-strip"><div className="gallery-tile tile-large"><img src={photos.display} alt="Vitrine de pâtisseries, photo d’inspiration"/><span>Tartes de saison</span></div><div className="gallery-tile"><img src={photos.croissants} alt="Croissants dorés et feuilletés"/><span>Viennoiseries</span></div><div className="gallery-tile gallery-note"><span className="note-ornament">✳</span><p>Le bon goût,<br/><i>celui du fait-main.</i></p><Link to="/boutique">Voir la boutique <ArrowRight size={15}/></Link></div></div>
     </section>
 
-    <section className="content-section featured-section"><div className="section-heading"><div><span className="eyebrow">APPRENDRE À VOTRE RYTHME</span><h2>La prochaine fournée<br className="mobile-break"/> peut être la vôtre.</h2></div><Link to="/formations" className="section-link">Toutes les formations <ArrowRight size={16}/></Link></div>
+    <section className="content-section featured-section"><div className="section-heading"><div><span className="eyebrow">APPRENDRE À VOTRE RYTHME</span><h2>La prochaine fournée<br className="mobile-break"/> peut être la vôtre.</h2></div></div>
       <div className="product-grid featured-grid">{recentFormations.map(product => <ProductCard key={product.id} product={product} onAdd={onAdd}/>)}</div>
     </section>
 
-    <section className="content-section featured-section"><div className="section-heading"><div><span className="eyebrow">DERNIERS E-BOOKS PUBLIÉS</span><h2>Des recettes à garder<br className="mobile-break"/> près du four.</h2></div><Link to="/ebooks" className="section-link">Tous les e-books <ArrowRight size={16}/></Link></div>
+    <section className="content-section featured-section"><div className="section-heading"><div><span className="eyebrow">DERNIERS E-BOOKS PUBLIÉS</span><h2>Des recettes à garder<br className="mobile-break"/> près du four.</h2></div></div>
       <div className="product-grid featured-grid">{recentEbooks.map(product => <ProductCard key={product.id} product={product} onAdd={onAdd}/>)}</div>
-      <div className="section-footnote"><span>Commandez, réservez ou achetez : le bouton vous amène aussi vers l’onglet e-books pour découvrir les autres titres.</span><Link to="/ebooks" className="button button-outline">Voir tous les e-books <ArrowRight size={15}/></Link></div>
     </section>
 
-    <section className="chef-band"><img src={photos.portrait} alt="Portrait de pâtissière dans son atelier"/><div className="chef-copy"><span className="eyebrow eyebrow-light">DU SAVOIR-FAIRE, PAS DES SECRETS</span><h2>La pâtisserie<br/>devient plus simple<br/>quand on la partage.</h2><p>Des gestes expliqués sans détour, des recettes mises au point dans notre atelier, et l’envie de vous voir réussir.</p><Link to="/formations" className="button button-light">Découvrir les cours <ArrowRight size={16}/></Link></div><div className="chef-side-note">SAVORA <span>·</span> COTONOU, BÉNIN</div></section>
+    <section className="chef-band"><img src={photos.portrait} alt="Portrait de pâtissière dans son atelier"/><div className="chef-copy"><span className="eyebrow eyebrow-light">DU SAVOIR-FAIRE, PAS DES SECRETS</span><h2>La pâtisserie<br/>devient plus simple<br/>quand on la partage.</h2><p>Des gestes expliqués sans détour, des recettes mises au point dans notre atelier, et l’envie de vous voir réussir.</p></div><div className="chef-side-note">SAVORA <span>·</span> COTONOU, BÉNIN</div></section>
 
     <section className="content-section testimonials-section"><div className="section-heading"><div><span className="eyebrow">AVIS CLIENTS</span><h2>La pâtisserie se partage.</h2><p>Les avis sont vérifiés par l’atelier avant publication.</p></div></div>{reviews.length ? <div className="testimonial-grid">{reviews.map(review => <article className="testimonial-card" key={review.id}><div className="review-avatar" aria-hidden="true">{review.name.slice(0,1).toUpperCase()}</div><div><div className="stars">{'★'.repeat(review.rating)}{'☆'.repeat(5-review.rating)} <small>{review.rating}/5</small></div><p>« {review.text} »</p><b>{review.name}</b></div></article>)}</div> : <div className="review-empty"><Star size={20}/><p>Aucun avis publié pour le moment. Votre retour sera examiné avant d’apparaître ici.</p></div>}
       <form className="review-form" onSubmit={async e=>{e.preventDefault();setReviewBusy(true);setReviewMsg('');try{const confirmation=await onReview(reviewRating,reviewText);setReviewText('');setReviewMsg(confirmation);}catch(err){setReviewMsg(err instanceof Error?err.message:'Avis impossible.');}finally{setReviewBusy(false);}}}>
@@ -225,7 +226,7 @@ function CoursePage({ products, onAdd }: { products: Product[]; onAdd: (id: stri
       .catch(() => undefined);
     return () => { active = false; };
   }, [courseProductId]);
-  if (!product) return <div className="page-content empty-state"><h1>Formation introuvable.</h1><Link to="/formations" className="button button-primary">Voir les formations</Link></div>;
+  if (!product) return <div className="page-content empty-state"><h1>Formation introuvable.</h1><Link to="/" className="button button-primary">Retour à l’accueil</Link></div>;
   const previewSrc = previewUrl || product.assetUrl || previewVideo;
   const isFree = (product.price ?? 0) === 0;
   const course = courseDetails[product.slug];
@@ -641,7 +642,7 @@ export default function App() {
   const [catalog, setCatalog] = useState<Product[]>(() => readStored(STORAGE_KEYS.products, starterProducts, 'damala-products'));
   const [cart, setCart] = useState<CartLine[]>(() => readStored(STORAGE_KEYS.cart, [], 'damala-cart'));
   const [orders, setOrders] = useState<Order[]>(() => readStored(STORAGE_KEYS.orders, [], 'damala-orders'));
-  const [stories] = useState<Story[]>(() => readStored(STORAGE_KEYS.stories, [
+  const [stories, setStories] = useState<Story[]>(() => readStored(STORAGE_KEYS.stories, [
     { id:'demo-feuilletage', slug:'secret-feuilletage', kind:'Article', title:'Le secret d’un feuilletage bien croustillant', category:'Technique', content:'Le secret d’un feuilletage réussi tient à la régularité des gestes, au repos de la pâte et à une température maîtrisée. Travaillez une détrempe froide et laissez-la reposer entre chaque tour.', cover:photos.viennoiseries, coverType:'image', duration:'5 min de lecture', status:'Publié', createdAt:'2026-01-01' },
     { id:'demo-tartes', slug:'fruits-de-saison', kind:'Article', title:'Des fruits de saison, de belles tartes toute l’année', category:'Conseils', content:'Choisissez des fruits mûrs mais fermes, une pâte bien cuite et une crème légère pour faire évoluer vos tartes au fil des saisons.', cover:photos.tart, coverType:'image', duration:'4 min de lecture', status:'Publié', createdAt:'2026-01-02' },
     { id:'demo-atelier', slug:'matinee-atelier-cotonou', kind:'Vlog', title:'Une matinée dans notre atelier à Cotonou', category:'Coulisses', content:'Un aperçu des gestes du matin dans notre atelier de Cotonou.', cover:photos.atelier, coverType:'image', duration:'6 min', status:'Publié', createdAt:'2026-01-03' },
@@ -651,7 +652,6 @@ export default function App() {
   useEffect(() => { writeStored(STORAGE_KEYS.products, catalog); }, [catalog]);
   useEffect(() => { writeStored(STORAGE_KEYS.cart, cart); }, [cart]);
   useEffect(() => { writeStored(STORAGE_KEYS.orders, orders); }, [orders]);
-  useEffect(() => { writeStored(STORAGE_KEYS.stories, stories); }, [stories]);
   useEffect(() => {
     if (!supabase) return;
     let alive = true;
@@ -669,6 +669,24 @@ export default function App() {
       setCatalog(rows.map(mapProduct));
     };
     void load();
+    void (async () => {
+      const client = supabase;
+      if (!client || !alive) return;
+      let query = await client.from('contents').select('id,title,slug,kind,body,cover_url,video_url,status,created_at,categories(name)').eq('status','published').order('created_at',{ascending:false});
+      if (query.error && /video_url|column/i.test(query.error.message)) {
+        query = await client.from('contents').select('id,title,slug,kind,body,cover_url,status,created_at,categories(name)').eq('status','published').order('created_at',{ascending:false}) as typeof query;
+      }
+      if (!alive || query.error || !query.data?.length) return;
+      const rows = query.data as unknown as PublicContentRow[];
+      const mapped = await Promise.all(rows.map(async row => {
+        const raw = (row.video_url ?? '').trim();
+        if (!raw) return mapContentToStory(row);
+        if (isExternalMediaUrl(raw)) return mapContentToStory(row, raw);
+        const { data: signed, error: signError } = await client.storage.from('course-videos-private').createSignedUrl(raw, 3600);
+        return mapContentToStory(row, signError ? undefined : signed?.signedUrl);
+      }));
+      if (alive) setStories(mapped);
+    })();
     void supabase.from('reviews').select('id,customer_name,rating,message,created_at').eq('status','published').order('created_at',{ascending:false}).limit(12)
       .then(({data,error})=>{ if(!alive||error||!data) return; setReviews(data.map((r:any)=>({id:r.id,name:r.customer_name,rating:r.rating,text:r.message,createdAt:r.created_at}))); });
     return () => { alive = false; };
@@ -722,8 +740,9 @@ function JournalPage({ stories }: { stories: Story[] }) { const [category,setCat
 function ArticleRoute({ stories }: { stories: Story[] }) { const { slug } = useParams(); return <ArticlePage story={stories.find(item => item.slug === slug)}/>; }
 function ArticlePage({ story }: { story?: Story }) {
   const cover = useMediaSource(story?.cover || '');
+  const video = useMediaSource(story?.video || '');
   if (!story || story.status !== 'Publié') return <div className="page-content empty-state"><h1>Cette histoire n’est pas disponible.</h1><Link to="/" className="button button-primary">Retour à l’accueil</Link></div>;
-  return <article className="page-content"><div className="breadcrumb"><Link to="/">Accueil</Link><ChevronRight size={13}/> {story.category}</div><span className="eyebrow">{story.kind.toUpperCase()} · {story.category}</span><h1>{story.title}</h1>{story.cover && story.coverType === 'video' ? <video controls playsInline src={cover} style={{width:'100%',maxHeight:560,borderRadius:20}}/> : story.cover && <img src={cover} alt={story.title} style={{width:'100%',maxHeight:560,objectFit:'cover',borderRadius:20}}/>}<div style={{maxWidth:760,margin:'32px auto',whiteSpace:'pre-wrap',lineHeight:1.8}}>{story.content}</div><ShareButtons title={story.title}/><Link to="/journal" className="button button-outline">Retour au journal</Link></article>;
+  return <article className="page-content"><div className="breadcrumb"><Link to="/">Accueil</Link><ChevronRight size={13}/> {story.category}</div><span className="eyebrow">{story.kind.toUpperCase()} · {story.category}</span><h1>{story.title}</h1>{video || (story.cover && story.coverType === 'video') ? <video controls playsInline src={video || cover} poster={video && story.cover ? story.cover : undefined} style={{width:'100%',maxHeight:560,borderRadius:20}}/> : story.cover && <img src={cover} alt={story.title} style={{width:'100%',maxHeight:560,objectFit:'cover',borderRadius:20}}/>}<div style={{maxWidth:760,margin:'32px auto',whiteSpace:'pre-wrap',lineHeight:1.8}}>{story.content}</div><ShareButtons title={story.title}/><Link to="/journal" className="button button-outline">Retour au journal</Link></article>;
 }
 function Toast({ message }: { message: string }) {
   return message ? <div className="toast" role="status"><span><Check size={17}/></span>{message}</div> : null;
