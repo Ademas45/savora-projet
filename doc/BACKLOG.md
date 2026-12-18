@@ -1,9 +1,15 @@
 # BACKLOG — SAVORA
 
-Dernière mise à jour : 2026-12-16
+Dernière mise à jour : 2026-12-18
 
 ## Fait
 
+- 2026-12-18 — Administration : CRUD complet des produits (`main@c3f0f1e`, asset `admin-CRvmq--j.js`).
+  - `admin/AdminApp.tsx` : bouton « Modifier » par produit avec préchargement du formulaire (titre, type, catégorie, prix, couverture, état, description, champs vidéo/PDF), enregistrement par `id` avec `updated_at`, slug conservé en modification pour ne pas casser les URL publiques, bouton « Annuler » et titres/boutons de formulaire adaptés. Suppression avec confirmation puis garde-fou : refusée si le produit figure dans `order_items` ou `user_entitlements` (message : masquer en brouillon pour retirer de la boutique sans casser l’historique) ; sinon suppression de la ligne (cascade modules, leçons, progression) puis nettoyage best-effort des fichiers Storage (`product-images`, `course-videos-private`, `ebooks-private`). Repli automatique si les colonnes vidéo optionnelles manquent.
+  - `admin/admin.css` : styles des actions de ligne (Modifier, Publier/Masquer, Supprimer) et du bouton secondaire « Annuler ».
+  - QA production 2026-12-18 : produit pâtisserie brouillon créé avec photo de couverture téléversée ; passage en modification vérifié (formulaire préchargé, boutons « Enregistrer les modifications » et « Annuler ») ; titre, prix et description modifiés : ligne mise à jour, slug `qa-crud-produit-20261218` conservé, `updated_at` mis à jour, message « Produit modifié. » ; « Annuler » réinitialise le formulaire (« Modification annulée. ») ; suppression de `gel` (référencé par une commande et un entitlement) refusée avec le message attendu, produit intact ; suppression du produit QA non référencé : ligne supprimée, photo de couverture retirée de `product-images` (URL publique 400), liste revenue à 10 produits.
+  - Limites connues : la confirmation de suppression est demandée avant la vérification des références (un produit référencé est donc confirmé puis refusé) ; le journal (`contents`) conserve sa création + publier/masquer sans modification ni suppression.
+  - Validations : lint, typecheck, 120/120 tests, build, intégrité texte (103 fichiers).
 - 2026-12-16 — Journal (Blog / Vlog) : import photo et vidéo, lecture publique des contenus.
   - Liens de contenu vers `/formations` et `/ebooks` retirés (accueil : bouton du héros, liens de sections, note e-books, bandeau chef ; cartes produits : achat par bouton sans redirection et suppression des liens « Voir les autres… » ; pages de repli et espace compte). Les routes restent accessibles par URL directe et par les filtres de la boutique.
   - Admin Journal : photo de couverture importable (bucket `product-images`) ou URL ; pour un vlog, vidéo importée dans `course-videos-private` sous `preview/vlogs/` avec barre de progression, ou URL ; champ texte clarifié (`Description du vlog` / `Texte de l’article`).
@@ -69,6 +75,7 @@ Dernière mise à jour : 2026-12-16
 - Nettoyage : comptes de test e2e (`a0eef0ca...`, `b98fdcc4...`, `7172923b...`, `5016d646...`, `6dbc2fe9...`) et transactions sandbox de diagnostic.
 - Vérifier la page `/paiement/retour` pour un client non connecté (message d'erreur attendu) et documenter la limite.
 - Webhook : répondre 200 + `ignored` pour les transactions FedaPay inconnues (autres sites du compte) afin d'éviter les relances ; la réponse 400 actuelle génère des réessais.
+- Admin Journal : aligner le CRUD des contenus sur celui des produits (modification et suppression, nettoyage des fichiers Storage associés).
 
 ## Bloqué
 
