@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from 'react';
-import { ArrowLeft, BookOpen, Eye, EyeOff, FileText, FolderPlus, GraduationCap, LogOut, Package, Settings, ShieldCheck, ShoppingCart, Star, Trash2, UserPlus } from 'lucide-react';
+import { ArrowLeft, BookOpen, Eye, EyeOff, FileText, FolderPlus, GraduationCap, LogOut, Package, Pencil, Settings, ShieldCheck, ShoppingCart, Star, Trash2, UserPlus } from 'lucide-react';
 import { AdminCourseManager } from './AdminCourseManager';
 import { UploadProgress } from './UploadProgress';
 import { MINIMUM_PASSWORD_LENGTH, isPasswordLongEnough } from '../src/lib/password';
@@ -11,7 +11,7 @@ import './admin.css';
 let signingOut = false;
 
 type Category = { id: string; name: string; kind: 'product'|'content' };
-type Product = { id: string; title: string; product_type: string; price_xof: number; status: string; category_id: string; ebook_asset_path?: string|null; video_asset_path?: string|null; preview_video_path?: string|null };
+type Product = { id: string; title: string; product_type: string; price_xof: number; status: string; category_id: string; description?: string|null; cover_url?: string|null; video_provider?: string|null; video_asset_id?: string|null; ebook_asset_path?: string|null; video_asset_path?: string|null; preview_video_path?: string|null };
 type Content = { id: string; title: string; kind: string; status: string; category_id: string };
 type AdminOrder = { id: string; created_at: string; status: string; amount_xof: number; customer_email: string; customer_phone: string; order_items: { title_snapshot: string; quantity: number; unit_price_xof: number }[] };
 type Tab = 'catalogue'|'formations'|'journal'|'categories'|'orders'|'reviews'|'settings'|'profile';
@@ -29,7 +29,7 @@ export default function AdminApp() {
   const [email,setEmail]=useState('');const [password,setPassword]=useState('');const [showPassword,setShowPassword]=useState(false);
   const [notice,setNotice]=useState('');const [busy,setBusy]=useState(false);
   const [tab,setTab]=useState<Tab>('catalogue');const [categories,setCategories]=useState<Category[]>([]);const [products,setProducts]=useState<Product[]>([]);const [contents,setContents]=useState<Content[]>([]);const [orders,setOrders]=useState<AdminOrder[]>([]);
-  const [product,setProduct]=useState(emptyProduct);const [content,setContent]=useState(emptyContent);const [settings,setSettings]=useState({business_name:'SAVORA',logo_url:'/savora-logo.jpg',whatsapp:'0141568990',contact_email:'',payment_methods:['mtn','moov','card'],delivery_zones:[] as {name:string;fee_xof:number}[]});
+  const [editingProductId,setEditingProductId]=useState<string|null>(null);const [product,setProduct]=useState(emptyProduct);const [content,setContent]=useState(emptyContent);const [settings,setSettings]=useState({business_name:'SAVORA',logo_url:'/savora-logo.jpg',whatsapp:'0141568990',contact_email:'',payment_methods:['mtn','moov','card'],delivery_zones:[] as {name:string;fee_xof:number}[]});
   const [reviews,setReviews]=useState<AdminReview[]>([]);
   const [categoryName,setCategoryName]=useState('');const [inviteEmail,setInviteEmail]=useState('');const [oldPassword,setOldPassword]=useState('');const [newPassword,setNewPassword]=useState('');
   const [videoUpload,setVideoUpload]=useState<{kind:'full'|'preview';fileName:string;percent:number}|null>(null);
@@ -37,7 +37,7 @@ export default function AdminApp() {
 
   const loadData=async()=>{
     if(!client)return;
-    const baseSelect='id,title,product_type,price_xof,status,category_id,ebook_asset_path';
+    const baseSelect='id,title,product_type,price_xof,status,category_id,description,cover_url,video_provider,video_asset_id,ebook_asset_path';
     const fullSelect=`${baseSelect},video_asset_path,preview_video_path`;
     const fullQuery=await client.from('products').select(fullSelect).order('created_at',{ascending:false});
     const baseQuery=fullQuery.error?await client.from('products').select(baseSelect).order('created_at',{ascending:false}):null;
@@ -75,15 +75,82 @@ export default function AdminApp() {
 
   const login=async(e:FormEvent)=>{e.preventDefault();if(!client)return;setBusy(true);setNotice('');const {error}=await client.auth.signInWithPassword({email:email.trim(),password});setBusy(false);if(error){setNotice('Connexion refusée. Vérifiez vos identifiants et réessayez.');return;}await verifySession();};
   const logout=async()=>{signingOut=true;await client?.auth.signOut();setAdminRole(null);setSessionEmail(null);setNotice('Session fermée.');setChecking(false);signingOut=false;};
-  const saveProduct=async(e:FormEvent)=>{e.preventDefault();if(!client)return;setBusy(true);setNotice('');const slug=product.title.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');const row:any={title:product.title.trim(),slug,product_type:product.product_type,price_xof:Number(product.price_xof),category_id:product.category_id,description:product.description,cover_url:product.cover_url||null,status:product.status,video_provider:product.product_type==='formation'?product.video_provider:null,video_asset_id:product.video_asset_id||null,ebook_asset_path:product.product_type==='ebook'?product.ebook_asset_path||null:null,video_asset_path:product.product_type==='formation'?product.video_asset_path||null:null,preview_video_path:product.product_type==='formation'?product.preview_video_path||null:null};
-    let ins=await client.from('products').insert(row).select('id').single();
-    if(ins.error && /video_asset_path|preview_video_path|column/i.test(ins.error.message)){
-      const {video_asset_path:_video,preview_video_path:_preview,...legacy}=row;
-      ins=await client.from('products').insert(legacy).select('id').single();
+  const saveProduct=async(e:FormEvent)=>{
+    e.preventDefault();
+    if(!client)return;
+    setBusy(true);setNotice('');
+    const slug=product.title.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+    const row:Record<string,unknown>={title:product.title.trim(),slug,product_type:product.product_type,price_xof:Number(product.price_xof),category_id:product.category_id,description:product.description,cover_url:product.cover_url||null,status:product.status,video_provider:product.product_type==='formation'?product.video_provider:null,video_asset_id:product.video_asset_id||null,ebook_asset_path:product.product_type==='ebook'?product.ebook_asset_path||null:null,video_asset_path:product.product_type==='formation'?product.video_asset_path||null:null,preview_video_path:product.product_type==='formation'?product.preview_video_path||null:null};
+    if(editingProductId){
+      // Le slug reste stable en modification pour ne pas casser les URL publiques déjà partagées.
+      delete row.slug;
+      row.updated_at=new Date().toISOString();
     }
-    const {error}=ins;
+    const write=(payload:Record<string,unknown>)=>editingProductId
+      ? client.from('products').update(payload).eq('id',editingProductId).select('id').single()
+      : client.from('products').insert(payload).select('id').single();
+    let result=await write(row);
+    if(result.error && /video_asset_path|preview_video_path|column/i.test(result.error.message)){
+      const {video_asset_path:_video,preview_video_path:_preview,...legacy}=row;
+      result=await write(legacy);
+    }
+    const error=result.error;
     // Les leçons sont gérées dans l'onglet Formations : aucune leçon implicite.
-    if(error)setNotice(error.message);else setNotice('Produit enregistré. Composez son programme dans l’onglet Formations.');setBusy(false);if(!error){setProduct(emptyProduct);await loadData();}};
+    if(error)setNotice(error.message);else setNotice(editingProductId?'Produit modifié.':'Produit enregistré. Composez son programme dans l’onglet Formations.');
+    setBusy(false);
+    if(!error){setProduct(emptyProduct);setEditingProductId(null);await loadData();}
+  };
+  const startEditProduct=(item:Product)=>{
+    setEditingProductId(item.id);
+    setProduct({
+      title:item.title,
+      product_type:item.product_type,
+      price_xof:String(item.price_xof),
+      category_id:item.category_id,
+      description:item.description??'',
+      cover_url:item.cover_url??'',
+      status:item.status,
+      video_provider:item.video_provider??'bunny',
+      video_asset_id:item.video_asset_id??'',
+      ebook_asset_path:item.ebook_asset_path??'',
+      video_asset_path:item.video_asset_path??'',
+      preview_video_path:item.preview_video_path??'',
+    });
+    setNotice('Produit chargé pour modification.');
+  };
+  const cancelEditProduct=()=>{setEditingProductId(null);setProduct(emptyProduct);setNotice('Modification annulée.');};
+  const deleteProduct=async(item:Product)=>{
+    if(!client)return;
+    if(!window.confirm(`Supprimer définitivement « ${item.title} » ? Les modules, les leçons et les fichiers de ce produit seront aussi supprimés.`))return;
+    setBusy(true);setNotice('');
+    const [orderRefs,accessRefs]=await Promise.all([
+      client.from('order_items').select('id').eq('product_id',item.id).limit(1),
+      client.from('user_entitlements').select('id').eq('product_id',item.id).limit(1),
+    ]);
+    if(orderRefs.error||accessRefs.error){setBusy(false);setNotice(orderRefs.error?.message||accessRefs.error?.message||'Vérification des commandes impossible.');return;}
+    if((orderRefs.data?.length??0)>0||(accessRefs.data?.length??0)>0){
+      setBusy(false);
+      setNotice('Suppression refusée : ce produit figure dans des commandes ou des achats. Masquez-le pour le retirer de la boutique sans casser l’historique.');
+      return;
+    }
+    const lessonResult=await client.from('lessons').select('video_asset_path').eq('product_id',item.id);
+    const lessonRows=(lessonResult.data??[]) as { video_asset_path?: string|null }[];
+    const {error}=await client.from('products').delete().eq('id',item.id);
+    if(error){setBusy(false);setNotice(error.message);return;}
+    const coverPrefix='/storage/v1/object/public/product-images/';
+    const imagePaths:string[]=[];
+    if(item.cover_url?.includes(coverPrefix)){
+      const rawPath=item.cover_url.split(coverPrefix)[1]?.split('?')[0];
+      if(rawPath)imagePaths.push(decodeURIComponent(rawPath));
+    }
+    const videoPaths=[item.video_asset_path,item.preview_video_path,...lessonRows.map(row=>row.video_asset_path)].filter((path):path is string=>Boolean(path));
+    if(imagePaths.length)await client.storage.from('product-images').remove(imagePaths);
+    if(videoPaths.length)await client.storage.from('course-videos-private').remove(videoPaths);
+    if(item.ebook_asset_path)await client.storage.from('ebooks-private').remove([item.ebook_asset_path]);
+    if(editingProductId===item.id){setEditingProductId(null);setProduct(emptyProduct);}
+    setBusy(false);setNotice('Produit supprimé.');
+    await loadData();
+  };
   const saveContent=async(e:FormEvent)=>{
     e.preventDefault();
     if(!client)return;
@@ -121,13 +188,13 @@ export default function AdminApp() {
   return <main className="admin-app"><aside className="admin-rail"><img src="/savora-logo.jpg" alt="SAVORA"/><span className="admin-kicker">GESTION DU SITE</span><button onClick={()=>setTab('catalogue')} className={tab==='catalogue'?'active':''}><Package size={17}/> Boutique</button><button onClick={()=>setTab('formations')} className={tab==='formations'?'active':''}><GraduationCap size={17}/> Formations</button><button onClick={()=>setTab('journal')} className={tab==='journal'?'active':''}><FileText size={17}/> Blog / Vlog</button><button onClick={()=>setTab('orders')} className={tab==='orders'?'active':''}><ShoppingCart size={17}/> Commandes</button><button onClick={()=>setTab('reviews')} className={tab==='reviews'?'active':''}><Star size={17}/> Avis</button><button onClick={()=>setTab('categories')} className={tab==='categories'?'active':''}><FolderPlus size={17}/> Catégories</button>{fullAdmin&&<button onClick={()=>setTab('settings')} className={tab==='settings'?'active':''}><Settings size={17}/> Paramètres</button>}<button onClick={()=>setTab('profile')} className={tab==='profile'?'active':''}><ShieldCheck size={17}/> Mon profil</button><div className="admin-rail-bottom"><a href="/" className="admin-return"><ArrowLeft size={15}/> Voir le site</a><button onClick={()=>void logout()}><LogOut size={16}/> Déconnexion</button></div></aside>
     <section className="admin-workspace"><header className="admin-top"><div><span className="admin-kicker">SAVORA · ESPACE PRIVÉ</span><h1>{tab==='catalogue'?'Catalogue':tab==='formations'?'Formations':tab==='journal'?'Blog et vlogs':tab==='orders'?'Commandes':tab==='reviews'?'Modération des avis':tab==='categories'?'Catégories':tab==='settings'?'Paramètres':'Mon profil'}</h1></div><div className="admin-top-actions"><span className="admin-user-label"><ShieldCheck size={15}/> {sessionEmail} · {fullAdmin?'Admin principal':'Admin limité'}</span><button type="button" className="admin-signout" onClick={()=>void logout()}><LogOut size={15}/> Déconnexion</button></div></header>
       {notice&&<p className="admin-notice" role="status">{notice}</p>}
-      {tab==='catalogue'&&<div className="admin-columns"><section className="admin-panel"><h2><Package size={18}/> Ajouter un produit</h2><form onSubmit={saveProduct} className="admin-form-grid"><label>Nom<input value={product.title} onChange={e=>setProduct({...product,title:e.target.value})} required/></label><label>Type<select value={product.product_type} onChange={e=>setProduct({...product,product_type:e.target.value})}><option value="formation">Formation</option><option value="ebook">E-book</option><option value="pastry">Pâtisserie</option></select></label><label>Catégorie obligatoire<select value={product.category_id} onChange={e=>setProduct({...product,category_id:e.target.value})} required><option value="">Choisir</option>{categories.filter(c=>c.kind==='product').map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>Prix (FCFA)<input type="number" min="0" step="1" value={product.price_xof} onChange={e=>setProduct({...product,price_xof:e.target.value})} required/><small style={{display:'block',fontSize:11,color:'#666'}}>0 = e-book gratuit téléchargeable.</small></label><label className="admin-upload admin-full">Photo de couverture (comme sur Chariow)<input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" onChange={e=>void uploadCover(e.target.files?.[0],'product')}/><small>{product.cover_url?'Image sélectionnée. Vous pouvez aussi coller une URL ci-dessous.':'Importez la photo du produit/e-book/formation (JPG, PNG, WebP).'}</small>{product.cover_url&&<img src={product.cover_url} alt="Aperçu couverture" style={{width:'100%',maxWidth:220,borderRadius:8,marginTop:8,border:'1px solid #e5e7eb'}}/>}</label><label className="admin-full">Ou URL de couverture<input value={product.cover_url} onChange={e=>setProduct({...product,cover_url:e.target.value})} placeholder="https://..."/></label>{product.product_type==='formation'&&<>
+      {tab==='catalogue'&&<div className="admin-columns"><section className="admin-panel"><h2><Package size={18}/> {editingProductId?'Modifier le produit':'Ajouter un produit'}</h2><form onSubmit={saveProduct} className="admin-form-grid"><label>Nom<input value={product.title} onChange={e=>setProduct({...product,title:e.target.value})} required/></label><label>Type<select value={product.product_type} onChange={e=>setProduct({...product,product_type:e.target.value})}><option value="formation">Formation</option><option value="ebook">E-book</option><option value="pastry">Pâtisserie</option></select></label><label>Catégorie obligatoire<select value={product.category_id} onChange={e=>setProduct({...product,category_id:e.target.value})} required><option value="">Choisir</option>{categories.filter(c=>c.kind==='product').map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>Prix (FCFA)<input type="number" min="0" step="1" value={product.price_xof} onChange={e=>setProduct({...product,price_xof:e.target.value})} required/><small style={{display:'block',fontSize:11,color:'#666'}}>0 = e-book gratuit téléchargeable.</small></label><label className="admin-upload admin-full">Photo de couverture (comme sur Chariow)<input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" onChange={e=>void uploadCover(e.target.files?.[0],'product')}/><small>{product.cover_url?'Image sélectionnée. Vous pouvez aussi coller une URL ci-dessous.':'Importez la photo du produit/e-book/formation (JPG, PNG, WebP).'}</small>{product.cover_url&&<img src={product.cover_url} alt="Aperçu couverture" style={{width:'100%',maxWidth:220,borderRadius:8,marginTop:8,border:'1px solid #e5e7eb'}}/>}</label><label className="admin-full">Ou URL de couverture<input value={product.cover_url} onChange={e=>setProduct({...product,cover_url:e.target.value})} placeholder="https://..."/></label>{product.product_type==='formation'&&<>
   <label className="admin-upload">Vidéo complète (upload direct)<input type="file" accept="video/*" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';void uploadCourseVideo(file,'full');}}/><small>{product.video_asset_path?'Vidéo complète téléversée (privée, après paiement).':'Téléversez la vidéo complète directement sur le site.'}</small></label>
   <label className="admin-upload">Aperçu gratuit (extrait)<input type="file" accept="video/*" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';void uploadCourseVideo(file,'preview');}}/><small>{product.preview_video_path?'Aperçu téléversé (visible avant achat).':'Optionnel : extrait visible avant paiement.'}</small></label>
   {videoUpload&&<UploadProgress className="admin-full" fileName={videoUpload.fileName} percent={videoUpload.percent} label={videoUpload.kind==='preview'?'Téléversement de l’aperçu vidéo de la formation':'Téléversement de la vidéo complète de la formation'}/>}
   <label>Service vidéo externe<select value={product.video_provider} onChange={e=>setProduct({...product,video_provider:e.target.value})}><option value="upload">Upload direct</option><option value="bunny">Bunny Stream</option><option value="cloudflare">Cloudflare Stream</option><option value="vimeo">Vimeo</option></select></label>
   <label>ID vidéo fournisseur<input value={product.video_asset_id} onChange={e=>setProduct({...product,video_asset_id:e.target.value})} placeholder="Optionnel si upload direct"/></label>
-</>}{product.product_type==='ebook'&&<label className="admin-upload">Fichier PDF privé<input type="file" accept="application/pdf,.pdf" onChange={e=>void uploadEbook(e.target.files?.[0])}/><small>{product.ebook_asset_path?'PDF versé dans le stockage privé.':'Le PDF ne sera pas accessible directement.'}</small></label>}<label>État<select value={product.status} onChange={e=>setProduct({...product,status:e.target.value})}><option value="draft">Brouillon</option><option value="published">Publié</option></select></label><label className="admin-full">Description<textarea value={product.description} onChange={e=>setProduct({...product,description:e.target.value})} rows={3}/></label><button className="admin-primary admin-full" disabled={busy}>Enregistrer le produit</button></form></section><section className="admin-panel"><h2><BookOpen size={18}/> Produits</h2>{products.map(item=><article className="admin-list-row" key={item.id}><span><b>{item.title}</b><small>{item.product_type} · {item.price_xof.toLocaleString('fr-FR')} FCFA · {item.status==='published'?'Publié':'Brouillon'}</small></span><button onClick={()=>void toggleStatus('products',item.id,item.status)}>{item.status==='published'?'Masquer':'Publier'}</button></article>)}</section></div>}
+</>}{product.product_type==='ebook'&&<label className="admin-upload">Fichier PDF privé<input type="file" accept="application/pdf,.pdf" onChange={e=>void uploadEbook(e.target.files?.[0])}/><small>{product.ebook_asset_path?'PDF versé dans le stockage privé.':'Le PDF ne sera pas accessible directement.'}</small></label>}<label>État<select value={product.status} onChange={e=>setProduct({...product,status:e.target.value})}><option value="draft">Brouillon</option><option value="published">Publié</option></select></label><label className="admin-full">Description<textarea value={product.description} onChange={e=>setProduct({...product,description:e.target.value})} rows={3}/></label><div className="admin-form-actions admin-full"><button className="admin-primary" disabled={busy}>{editingProductId?'Enregistrer les modifications':'Enregistrer le produit'}</button>{editingProductId&&<button type="button" className="admin-secondary" disabled={busy} onClick={cancelEditProduct}>Annuler</button>}</div></form></section><section className="admin-panel"><h2><BookOpen size={18}/> Produits</h2>{products.map(item=><article className="admin-list-row" key={item.id}><span><b>{item.title}</b><small>{item.product_type} · {item.price_xof.toLocaleString('fr-FR')} FCFA · {item.status==='published'?'Publié':'Brouillon'}</small></span><div className="admin-row-actions"><button type="button" onClick={()=>startEditProduct(item)} aria-label={`Modifier ${item.title}`}><Pencil size={14}/> Modifier</button><button type="button" onClick={()=>void toggleStatus('products',item.id,item.status)}>{item.status==='published'?'Masquer':'Publier'}</button><button type="button" className="admin-danger" onClick={()=>void deleteProduct(item)} aria-label={`Supprimer ${item.title}`}><Trash2 size={14}/></button></div></article>)}</section></div>}
       {tab==='formations'&&<AdminCourseManager client={client} formations={products.filter(item=>item.product_type==='formation').map(item=>({id:item.id,title:item.title}))} onNotice={setNotice}/>}
       {tab==='journal'&&<div className="admin-columns"><section className="admin-panel"><h2><FileText size={18}/> Nouvel article ou vlog</h2><form onSubmit={saveContent} className="admin-form-grid"><label>Titre<input value={content.title} onChange={e=>setContent({...content,title:e.target.value})} required/></label><label>Type<select value={content.kind} onChange={e=>setContent({...content,kind:e.target.value})}><option value="article">Article</option><option value="vlog">Vlog</option></select></label><label>Catégorie obligatoire<select value={content.category_id} onChange={e=>setContent({...content,category_id:e.target.value})} required><option value="">Choisir</option>{categories.filter(c=>c.kind==='content').map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label>État<select value={content.status} onChange={e=>setContent({...content,status:e.target.value})}><option value="draft">Brouillon</option><option value="published">Publié</option></select></label><label className="admin-upload admin-full">Photo de couverture<input type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';void uploadCover(file,'content');}}/><small>{content.cover_url?'Image sélectionnée. Vous pouvez aussi coller une URL ci-dessous.':'Importez une photo (JPG, PNG, WebP).'}</small>{content.cover_url&&<img src={content.cover_url} alt="Aperçu couverture" style={{width:'100%',maxWidth:220,borderRadius:8,marginTop:8,border:'1px solid #e5e7eb'}}/>}</label><label className="admin-full">Ou URL de couverture<input value={content.cover_url} onChange={e=>setContent({...content,cover_url:e.target.value})} placeholder="https://..."/></label>{content.kind==='vlog'&&<><label className="admin-upload admin-full">Vidéo du vlog (upload direct)<input type="file" accept="video/*" disabled={busy} onChange={e=>{const file=e.target.files?.[0];e.target.value='';void uploadContentVideo(file);}}/><small>{content.video_url?'Vidéo téléversée ou lien renseigné.':'Téléversez la vidéo directement sur le site.'}</small></label>{contentVideoUpload&&<UploadProgress className="admin-full" fileName={contentVideoUpload.fileName} percent={contentVideoUpload.percent} label="Téléversement de la vidéo du vlog"/>}<label className="admin-full">Ou URL de la vidéo<input value={content.video_url} onChange={e=>setContent({...content,video_url:e.target.value})} placeholder="https://..."/></label></>}<label className="admin-full">{content.kind==='vlog'?'Description du vlog':'Texte de l’article'}<textarea value={content.body} onChange={e=>setContent({...content,body:e.target.value})} required rows={8}/></label><button className="admin-primary admin-full">Enregistrer</button></form></section><section className="admin-panel"><h2>Publications</h2>{contents.map(item=><article className="admin-list-row" key={item.id}><span><b>{item.title}</b><small>{item.kind} · {item.status==='published'?'Publié':'Brouillon'}</small></span><button onClick={()=>void toggleStatus('contents',item.id,item.status)}>{item.status==='published'?'Masquer':'Publier'}</button></article>)}</section></div>}
       {tab==='orders'&&<section className="admin-panel"><h2><ShoppingCart size={18}/> Commandes reçues</h2><p className="admin-user-label">Validez ou annulez uniquement les commandes dont le paiement n'a pas abouti. Une commande payée est finale.</p>{orders.length?<div className="admin-orders">{orders.map(order=><article className="admin-order" key={order.id}><header><b>{new Date(order.created_at).toLocaleString('fr-FR')}</b><span className={`admin-order-status ${order.status}`}>{orderStatusLabel(order.status)}</span></header><p>{order.customer_email} · {order.customer_phone}</p><ul>{order.order_items?.map((item,index)=><li key={index}>{item.quantity} × {item.title_snapshot} — {(item.quantity*item.unit_price_xof).toLocaleString('fr-FR')} FCFA</li>)}</ul><footer><span>Total : <b>{order.amount_xof.toLocaleString('fr-FR')} FCFA</b></span>{canAdminActOnOrder(order.status)&&<div className="admin-order-actions"><button type="button" onClick={()=>void setOrderStatus(order.id,'paid')}>Valider le paiement</button><button type="button" onClick={()=>void setOrderStatus(order.id,'cancelled')}>Annuler la commande</button></div>}</footer></article>)}</div>:<p className="admin-empty">Aucune commande pour le moment.</p>}</section>}

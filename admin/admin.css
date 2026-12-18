@@ -77,3 +77,11 @@
 .admin-upload-progress-track{display:block;height:8px;border-radius:99px;background:#eef1f5;overflow:hidden}
 .admin-upload-progress-track>span{display:block;height:100%;border-radius:inherit;background:#14284b;transition:width .18s ease}
 @media(prefers-reduced-motion:reduce){.admin-upload-progress-track>span{transition:none}}
+
+/* Actions des listes admin et formulaire produit en modification. */
+.admin-list-row{flex-wrap:wrap}
+.admin-row-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-left:auto}
+.admin-row-actions button{display:inline-flex;align-items:center;gap:4px}
+.admin-form-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.admin-secondary{min-height:46px;border:1px solid #dfe4e9;border-radius:7px;padding:0 16px;background:#fff;color:#14284b;font-weight:700;cursor:pointer}
+.admin-secondary:disabled{opacity:.6;cursor:not-allowed}
