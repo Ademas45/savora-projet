@@ -54,5 +54,5 @@ join public.course_sections s on s.product_id = p.id and s.position = 1
 on conflict(product_id,position) do nothing;
 
 insert into public.app_settings(key,value) values
-  ('business', '{"business_name":"SAVORA","logo_url":"/savora-logo.jpg","whatsapp":"0141568990","contact_email":"","payment_methods":["mtn","moov","card"],"delivery_zones":[]}'::jsonb)
+  ('business', '{"business_name":"SAVORA","logo_url":"/savora-logo.jpg","whatsapp":"0141568990","contact_email":"","phone":"","address":"Cotonou, Bénin","hours":"","tiktok_url":"https://www.tiktok.com/@culinary_byeni","facebook_url":"","instagram_url":"","payment_methods":["mtn","moov","card"],"delivery_zones":[]}'::jsonb)
 on conflict(key) do nothing;

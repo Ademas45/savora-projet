@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
 import type { LucideIcon } from 'lucide-react';
 import { ArrowLeft, ArrowUpRight, BookOpen, GraduationCap, Home, LockKeyhole, LogOut, Package, UserRound } from 'lucide-react';
 import { isAdminRole } from '../lib/auth';
+import { useSiteSettings } from '../lib/siteSettingsContext';
 import { ACCOUNT_SECTIONS, findAccountSection } from './accountUtils';
 import type { AccountSectionKey } from './accountUtils';
 import { useAccountData } from './useAccountData';
@@ -24,6 +25,7 @@ export function AccountShell() {
   const { pathname } = useLocation();
   const section = findAccountSection(pathname);
   const account = useAccountData();
+  const { business_name, logo_url } = useSiteSettings();
   const mainRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -32,8 +34,8 @@ export function AccountShell() {
   }, []);
 
   useEffect(() => {
-    document.title = `SAVORA — Espace client · ${section.title}`;
-  }, [section.title]);
+    document.title = `${business_name} — Espace client · ${section.title}`;
+  }, [section.title, business_name]);
 
   useEffect(() => {
     window.scrollTo({ top: 0 });
@@ -43,8 +45,8 @@ export function AccountShell() {
   return <div className="account-shell">
     <a className="skip-link" href="#account-content">Aller au contenu</a>
     <header className="account-header">
-      <Link to="/" className="brand savora-brand" aria-label="SAVORA, accueil">
-        <img className="brand-image" src="/savora-logo.jpg" alt="SAVORA by Eni"/>
+      <Link to="/" className="brand savora-brand" aria-label={`${business_name}, accueil`}>
+        <img className="brand-image" src={logo_url} alt={`Logo ${business_name}`}/>
       </Link>
       <span className="account-header-label">Espace client · {section.title}</span>
       <Link to="/boutique" className="account-header-back" aria-label="Retour à la boutique">

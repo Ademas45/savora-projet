@@ -3,9 +3,11 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowDown, ArrowRight, BookOpen, ChevronRight, LockKeyhole } from 'lucide-react';
 import type { Product } from './data';
 import { money } from './data';
+import { useSiteSettings } from './lib/siteSettingsContext';
 import { supabase } from './lib/supabase';
 
 export function EbookPage({ products, onAdd }: { products: Product[]; onAdd: (id: string) => void }) {
+  const { business_name } = useSiteSettings();
   const { slug } = useParams();
   const product = products.find(p => p.slug === slug && p.category === 'E-book');
   const [busy, setBusy] = useState(false);
@@ -47,7 +49,7 @@ export function EbookPage({ products, onAdd }: { products: Product[]; onAdd: (id
   return <div className="page-content course-page"><div className="breadcrumb"><Link to="/boutique">Boutique</Link><ChevronRight size={13}/> {product.title}</div>
     <div className="course-layout"><div className="course-main">
       <div className="course-video" style={{display:'grid',placeItems:'center',background:'#f5f1ea',minHeight:320}}><img src={product.image} alt={product.title} style={{maxHeight:320,objectFit:'cover',width:'100%'}}/></div>
-      <span className="eyebrow">E-BOOK SAVORA</span><h1>{product.title}</h1><p className="course-subtitle">{product.description}</p>
+      <span className="eyebrow">E-BOOK {business_name}</span><h1>{product.title}</h1><p className="course-subtitle">{product.description}</p>
       <div className="included-card"><div className="included-icon"><BookOpen size={20}/></div><div><span className="eyebrow">FORMAT PDF</span><b>{isFree ? 'Téléchargement gratuit après connexion' : 'Téléchargement après achat confirmé'}</b><p>{isFree ? 'Créez un compte ou connectez-vous pour télécharger ce PDF offert.' : 'Achetez l’e-book pour recevoir l’accès au téléchargement PDF.'}</p></div></div>
     </div>
     <aside className="course-aside"><div className="course-purchase"><span className="eyebrow">{isFree ? 'GRATUIT' : 'ACCÈS PDF'}</span><div className="course-price">{isFree ? '0 FCFA' : money(product.price)}</div>

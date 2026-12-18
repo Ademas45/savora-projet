@@ -8,7 +8,7 @@ Aucune clé ni aucun projet n’est fourni dans ce dossier : la création du pro
 - Activer `Authentication → Sign In / Providers → User Signups → Allow new users to sign up = on` pour que les clients puissent créer un compte.
 - La confirmation d’e-mail est activée sur le projet actuel (`Authentication → Sign In / Providers → Email`). Après l’inscription, le client reçoit un lien de vérification et doit le valider avant de se connecter ; l’application affiche un message de rappel avec l’adresse concernée.
 - Longueur minimale du mot de passe : 8 caractères (appliquée dans l’application). Dans Supabase Auth, régler la longueur minimale sur 8, retirer les exigences de composition et activer la protection contre les mots de passe compromis (HaveIBeenPwned, selon l’offre Supabase) : c’est ce qui rend le 8 acceptable.
-- Les administrateurs se connectent depuis `/connexion` : un compte `admin` est redirigé vers `/admin/`, un compte `manager` vers `/admin/` sans accès aux paramètres, un client vers `/compte`.
+- Les administrateurs se connectent depuis `/connexion` : un compte `admin` est redirigé vers `/admin/`, un compte `manager` vers `/admin/` sans accès aux informations du site, un client vers `/compte`.
 
 ## 2. Créer la base de données
 
@@ -58,7 +58,7 @@ Renseigner temporairement `FIRST_ADMIN_EMAIL` et `FIRST_ADMIN_PASSWORD` (8 carac
 node --env-file=.env.local scripts/create-first-admin.mjs
 ```
 
-Supprimer ensuite ces deux variables du `.env.local`. La connexion se fait sur **http://localhost:3000/admin/**. Les administrateurs suivants sont invités depuis l’onglet `Paramètres → Inviter un administrateur` (la fonction Netlify `invite-admin` est servie par `npm run dev` via le middleware Vite).
+Supprimer ensuite ces deux variables du `.env.local`. La connexion se fait sur **http://localhost:3000/admin/**. Les administrateurs suivants sont invités depuis l’onglet `Informations du site → Ajouter un administrateur` (la fonction Netlify `invite-admin` est servie par `npm run dev` via le middleware Vite).
 
 ## 5. Commandes et paiement
 

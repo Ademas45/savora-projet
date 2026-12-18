@@ -1,5 +1,6 @@
 import { Package } from 'lucide-react';
 import { useOutletContext } from 'react-router-dom';
+import { useSiteSettings } from '../lib/siteSettingsContext';
 import { formatMoney } from './accountUtils';
 import { AccountError, AccountLoading } from './AccountShell';
 import type { AccountData } from './useAccountData';
@@ -14,12 +15,13 @@ const STATUS_LABELS: Record<string, string> = {
 
 export function AccountOrders() {
   const account = useOutletContext<AccountData>();
+  const { business_name } = useSiteSettings();
 
   return <>
     <header className="account-section-head">
       <span className="eyebrow">VOS COMMANDES</span>
       <h1 tabIndex={-1}>Mes commandes</h1>
-      <p>Les commandes enregistrées sur votre compte SAVORA.</p>
+      <p>Les commandes enregistrées sur votre compte {business_name}.</p>
     </header>
 
     {!account.demoMode && (account.ordersState === 'loading'

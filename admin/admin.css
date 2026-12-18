@@ -85,3 +85,10 @@
 .admin-form-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .admin-secondary{min-height:46px;border:1px solid #dfe4e9;border-radius:7px;padding:0 16px;background:#fff;color:#14284b;font-weight:700;cursor:pointer}
 .admin-secondary:disabled{opacity:.6;cursor:not-allowed}
+
+/* Informations du site : aides de saisie et groupes de moyens de paiement. */
+.admin-form-grid>label>small{font-size:10px;font-weight:400;line-height:1.45;color:#5f6b7c}
+.admin-form-grid>fieldset.admin-full{margin:0;min-width:0;padding:10px 12px 12px;border:1px solid #e7eaf0;border-radius:8px}
+.admin-form-grid>fieldset.admin-full>legend{padding:0 6px;font-size:11px;font-weight:700;color:#526077}
+.admin-form-grid>.admin-check{margin:8px 14px 0 0}
+.admin-form-grid>.admin-check input{width:auto;min-height:auto;padding:0;margin:0}

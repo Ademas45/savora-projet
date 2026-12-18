@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, Eye, EyeOff, LockKeyhole, MailCheck, UserPlus, U
 import { useAuthState } from './lib/auth';
 import { MINIMUM_PASSWORD_LENGTH, PASSWORD_MINIMUM_MESSAGE, isPasswordLongEnough } from './lib/password';
 import { resolvePostLoginPath } from './lib/redirect';
+import { useSiteSettings } from './lib/siteSettingsContext';
 import { supabase, supabaseConfigured } from './lib/supabase';
 import './auth.css';
 
@@ -12,6 +13,7 @@ type Mode = 'login' | 'signup';
 type Feedback = { kind: 'error' | 'success'; text: string } | null;
 
 export function AuthPage() {
+  const { business_name } = useSiteSettings();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const redirectParam = searchParams.get('redirect');
@@ -95,7 +97,7 @@ export function AuthPage() {
   return <div className="page-content auth-page">
     <div className="breadcrumb"><Link to="/">Accueil</Link><span>›</span> {mode === 'signup' ? 'Inscription' : 'Connexion'}</div>
     <div className="auth-card">
-      <div className="auth-heading"><span className="auth-icon">{mode === 'signup' ? <UserPlus size={22}/> : <UserRound size={22}/>}</span><span className="eyebrow">ESPACE SAVORA</span><h1>{mode === 'signup' ? 'Créer un compte' : 'Bon retour parmi nous'}</h1><p>{mode === 'signup' ? 'Suivez vos commandes et accédez à vos formations et e-books.' : 'Connectez-vous pour retrouver votre espace client ou votre administration.'}</p></div>
+      <div className="auth-heading"><span className="auth-icon">{mode === 'signup' ? <UserPlus size={22}/> : <UserRound size={22}/>}</span><span className="eyebrow">ESPACE {business_name}</span><h1>{mode === 'signup' ? 'Créer un compte' : 'Bon retour parmi nous'}</h1><p>{mode === 'signup' ? 'Suivez vos commandes et accédez à vos formations et e-books.' : 'Connectez-vous pour retrouver votre espace client ou votre administration.'}</p></div>
       <div className="auth-tabs" role="tablist" aria-label="Type de compte">
         <button type="button" role="tab" aria-selected={mode === 'login'} className={mode === 'login' ? 'active' : ''} onClick={() => { setMode('login'); setFeedback(null); }}>Se connecter</button>
         <button type="button" role="tab" aria-selected={mode === 'signup'} className={mode === 'signup' ? 'active' : ''} onClick={() => { setMode('signup'); setFeedback(null); }}>Créer un compte</button>

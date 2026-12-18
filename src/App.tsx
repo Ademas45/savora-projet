@@ -3,8 +3,8 @@ import type { FormEvent } from 'react';
 import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowDown, ArrowRight, ArrowUpRight, BookOpen, Check, ChevronDown, ChevronRight, CirclePlay,
-  CakeSlice, CreditCard, FileText, Filter, Heart, Home, LockKeyhole, Minus,
-  Plus, Search, ShoppingBag, ShoppingBasket, ShoppingCart, Star, UserRound, Video,
+  CakeSlice, Clock, CreditCard, FileText, Filter, Heart, Home, LockKeyhole, Mail, MapPin, Minus,
+  Phone, Plus, Search, ShoppingBag, ShoppingBasket, ShoppingCart, Star, UserRound, Video,
   Wallet, X,
 } from 'lucide-react';
 import { CartLine, courseDetails, defaultCourseFaq, money, Order, photos, previewVideo, Product, ProductType, Review, products as starterProducts, Story } from './data';
@@ -28,6 +28,9 @@ import { useMediaSource } from './lib/media';
 import { isExternalMediaUrl, mapContentToStory, type PublicContentRow } from './lib/journal';
 import { STORAGE_KEYS, readStored, writeStored } from './lib/storage';
 import { supabase, supabaseConfigured } from './lib/supabase';
+import { DEFAULT_SITE_SETTINGS, PAYMENT_METHODS, normalizeSiteSettings, paymentMethodLabel, sitePhoneDisplay, sitePhoneUri, whatsappUrl } from './lib/siteSettings';
+import type { SiteSettings } from './lib/siteSettings';
+import { SiteSettingsContext, useSiteSettings } from './lib/siteSettingsContext';
 
 const paymentsEnabled = import.meta.env.VITE_PAYMENTS_ENABLED === 'true';
 
@@ -48,14 +51,35 @@ const mapProduct = (row: PublicProductRow): Product => ({
 });
 
 
-const SAVORA_LOGO_URL = '/savora-logo.jpg';
+function TikTokLogo() {
+  return <svg className="social-logo tiktok-logo" viewBox="0 0 32 32" aria-hidden="true"><path fill="#25F4EE" d="M19 3h5c.4 3.1 2.2 5.4 5 6.4v5.1a14 14 0 0 1-5-1.8v9.1a9 9 0 1 1-9-9h1v5.2h-1a3.8 3.8 0 1 0 3.8 3.8V3z"/><path fill="#FE2C55" d="M16 5h5c.4 3.1 2.2 5.4 5 6.4v5.1a14 14 0 0 1-5-1.8v9.1a9 9 0 1 1-9-9h1v5.2h-1a3.8 3.8 0 1 0 3.8 3.8V5z"/><path fill="#111" d="M17.5 3h5c.4 3.1 2.2 5.4 5 6.4v5.1a14 14 0 0 1-5-1.8v9.1a9 9 0 1 1-9-9h1v5.2h-1a3.8 3.8 0 1 0 3.8 3.8V3z"/></svg>;
+}
+
+function WhatsAppLogo() {
+  return <svg className="social-logo whatsapp-logo" viewBox="0 0 32 32" aria-hidden="true"><path fill="#25D366" d="M16 2.5A13.2 13.2 0 0 0 4.7 22.5L3 29l6.7-1.7A13.2 13.2 0 1 0 16 2.5z"/><path fill="#fff" d="M22.8 19.3c-.3-.2-2.1-1-2.4-1.1-.3-.1-.6-.2-.8.2s-.9 1.1-1.1 1.3-.4.2-.7.1a9.4 9.4 0 0 1-2.8-1.7 10.5 10.5 0 0 1-1.9-2.4c-.2-.3 0-.5.1-.7l.5-.6.3-.5c.1-.2 0-.4 0-.6s-.8-2-1.1-2.7c-.3-.7-.6-.6-.8-.6h-.7c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 2.9s1.2 3.4 1.4 3.6c.2.2 2.4 3.7 5.8 5.1.8.3 1.4.5 1.9.6.8.2 1.5.2 2 .1.6-.1 2.1-.9 2.4-1.8.3-.9.3-1.6.2-1.8s-.3-.3-.6-.5z"/></svg>;
+}
+
+function FacebookLogo() {
+  return <svg className="social-logo facebook-logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#1877F2"/><path fill="#fff" d="M18.3 27V17.4h3.2l.5-3.8h-3.7v-2.4c0-1.1.3-1.8 1.9-1.8h2V6a26 26 0 0 0-2.9-.2c-2.9 0-4.9 1.8-4.9 5.1v2.8h-3.3v3.8h3.3V27z"/></svg>;
+}
+
+function InstagramLogo() {
+  return <svg className="social-logo instagram-logo" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="3.5" y="3.5" width="25" height="25" rx="7" stroke="#C13584" strokeWidth="2.5"/><circle cx="16" cy="16" r="5.5" stroke="#C13584" strokeWidth="2.5"/><circle cx="23.5" cy="8.8" r="1.6" fill="#C13584"/></svg>;
+}
 
 function Brand() {
-  return <Link className="brand savora-brand" to="/" aria-label="SAVORA, accueil"><img className="brand-image" src={SAVORA_LOGO_URL} alt="Logo SAVORA by Eni — L’art de créer, le plaisir de transmettre." /></Link>;
+  const { business_name, logo_url } = useSiteSettings();
+  return <Link className="brand savora-brand" to="/" aria-label={`${business_name}, accueil`}><img className="brand-image" src={logo_url} alt={`Logo ${business_name} — L’art de créer, le plaisir de transmettre.`} /></Link>;
 }
 
 function Frame({ count, email }: { count: number; email: string | null }) {
   const demoMode = !supabaseConfigured;
+  const settings = useSiteSettings();
+  const { business_name, tiktok_url, facebook_url, instagram_url } = settings;
+  const phoneDisplay = sitePhoneDisplay(settings);
+  const phoneUri = sitePhoneUri(settings);
+  const contactWhatsappUrl = whatsappUrl(settings);
+  const floatWhatsappUrl = whatsappUrl(settings, `Bonjour ${business_name}, je vous contacte via votre site.`);
   const canOpenAccount = demoMode || Boolean(email);
   const accountTarget = canOpenAccount ? '/compte' : '/connexion';
   const accountLabel = canOpenAccount ? 'Compte' : 'Connexion';
@@ -73,8 +97,44 @@ function Frame({ count, email }: { count: number; email: string | null }) {
       <Link to="/panier" className="cart-shortcut" aria-label={`Panier, ${count} articles`}><ShoppingCart size={19}/><span>Panier</span><b>{count}</b></Link>
     </div></header>
     <main className="page-shell"><Outlet /></main>
-    <footer className="site-footer"><div className="footer-inner"><Brand /><p>L’art de créer, le plaisir de transmettre.</p><div className="footer-socials" aria-label="Réseaux sociaux et contact"><div className="footer-social-item"><a className="footer-icon-link" href="https://www.tiktok.com/@culinary_byeni" target="_blank" rel="noopener noreferrer" aria-label="Ouvrir TikTok @culinary_byeni"><svg className="social-logo tiktok-logo" viewBox="0 0 32 32" role="img" aria-label="Logo TikTok"><path fill="#25F4EE" d="M19 3h5c.4 3.1 2.2 5.4 5 6.4v5.1a14 14 0 0 1-5-1.8v9.1a9 9 0 1 1-9-9h1v5.2h-1a3.8 3.8 0 1 0 3.8 3.8V3z"/><path fill="#FE2C55" d="M16 5h5c.4 3.1 2.2 5.4 5 6.4v5.1a14 14 0 0 1-5-1.8v9.1a9 9 0 1 1-9-9h1v5.2h-1a3.8 3.8 0 1 0 3.8 3.8V5z"/><path fill="#111" d="M17.5 3h5c.4 3.1 2.2 5.4 5 6.4v5.1a14 14 0 0 1-5-1.8v9.1a9 9 0 1 1-9-9h1v5.2h-1a3.8 3.8 0 1 0 3.8 3.8V3z"/></svg></a></div><div className="footer-social-item"><a className="footer-icon-link" href="https://wa.me/2290141568990" target="_blank" rel="noopener noreferrer" aria-label="Contacter SAVORA sur WhatsApp au 01 41 56 89 90"><svg className="social-logo whatsapp-logo" viewBox="0 0 32 32" role="img" aria-label="Logo WhatsApp"><path fill="#25D366" d="M16 2.5A13.2 13.2 0 0 0 4.7 22.5L3 29l6.7-1.7A13.2 13.2 0 1 0 16 2.5z"/><path fill="#fff" d="M22.8 19.3c-.3-.2-2.1-1-2.4-1.1-.3-.1-.6-.2-.8.2s-.9 1.1-1.1 1.3-.4.2-.7.1a9.4 9.4 0 0 1-2.8-1.7 10.5 10.5 0 0 1-1.9-2.4c-.2-.3 0-.5.1-.7l.5-.6.3-.5c.1-.2 0-.4 0-.6s-.8-2-1.1-2.7c-.3-.7-.6-.6-.8-.6h-.7c-.2 0-.6.1-.9.4-.3.3-1.2 1.2-1.2 2.9s1.2 3.4 1.4 3.6c.2.2 2.4 3.7 5.8 5.1.8.3 1.4.5 1.9.6.8.2 1.5.2 2 .1.6-.1 2.1-.9 2.4-1.8.3-.9.3-1.6.2-1.8s-.3-.3-.6-.5z"/></svg></a></div><div className="footer-social-item"><span className="footer-icon-static" role="img" aria-label="Facebook — lien de profil à configurer" title="Lien Facebook à configurer"><svg className="social-logo facebook-logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#1877F2"/><path fill="#fff" d="M18.3 27V17.4h3.2l.5-3.8h-3.7v-2.4c0-1.1.3-1.8 1.9-1.8h2V6a26 26 0 0 0-2.9-.2c-2.9 0-4.9 1.8-4.9 5.1v2.8h-3.3v3.8h3.3V27z"/></svg></span></div><div className="footer-social-item"><span className="footer-icon-static" role="img" aria-label="Instagram — lien de profil à configurer" title="Lien Instagram à configurer"><svg className="social-logo instagram-logo" viewBox="0 0 32 32" fill="none" aria-hidden="true"><rect x="3.5" y="3.5" width="25" height="25" rx="7" stroke="#C13584" strokeWidth="2.5"/><circle cx="16" cy="16" r="5.5" stroke="#C13584" strokeWidth="2.5"/><circle cx="23.5" cy="8.8" r="1.6" fill="#C13584"/></svg></span></div></div><nav className="footer-nav" aria-label="Liens utiles"><Link to="/boutique">Boutique</Link><Link to="/journal">Journal</Link><Link to={accountTarget}>{accountLabel}</Link><a href="https://wa.me/2290141568990" target="_blank" rel="noopener noreferrer">Contact WhatsApp</a></nav><span>© 2026 SAVORA</span></div></footer>
-    <a className="whatsapp-float" href="https://wa.me/2290141568990?text=Bonjour%20SAVORA%2C%20je%20vous%20contacte%20via%20votre%20site." target="_blank" rel="noopener noreferrer" aria-label="Écrire à SAVORA sur WhatsApp au +229 01 41 56 89 90" title="WhatsApp : 01 41 56 89 90">Écrire à SAVORA</a>
+    <footer className="site-footer"><div className="footer-inner">
+      <Brand />
+      <p>L’art de créer, le plaisir de transmettre.</p>
+      <div className="footer-socials" aria-label="Réseaux sociaux et contact">
+        <div className="footer-social-item">
+          {tiktok_url
+            ? <a className="footer-icon-link" href={tiktok_url} target="_blank" rel="noopener noreferrer" aria-label={`TikTok de ${business_name}`} title="TikTok"><TikTokLogo/></a>
+            : <span className="footer-icon-static" role="img" aria-label="TikTok — lien de profil à configurer" title="Lien TikTok à configurer"><TikTokLogo/></span>}
+        </div>
+        <div className="footer-social-item">
+          <a className="footer-icon-link" href={contactWhatsappUrl} target="_blank" rel="noopener noreferrer" aria-label={`Contacter ${business_name} sur WhatsApp au ${phoneDisplay}`} title={`WhatsApp : ${phoneDisplay}`}><WhatsAppLogo/></a>
+        </div>
+        <div className="footer-social-item">
+          {facebook_url
+            ? <a className="footer-icon-link" href={facebook_url} target="_blank" rel="noopener noreferrer" aria-label={`Facebook de ${business_name}`} title="Facebook"><FacebookLogo/></a>
+            : <span className="footer-icon-static" role="img" aria-label="Facebook — lien de profil à configurer" title="Lien Facebook à configurer"><FacebookLogo/></span>}
+        </div>
+        <div className="footer-social-item">
+          {instagram_url
+            ? <a className="footer-icon-link" href={instagram_url} target="_blank" rel="noopener noreferrer" aria-label={`Instagram de ${business_name}`} title="Instagram"><InstagramLogo/></a>
+            : <span className="footer-icon-static" role="img" aria-label="Instagram — lien de profil à configurer" title="Lien Instagram à configurer"><InstagramLogo/></span>}
+        </div>
+      </div>
+      <address className="footer-contact" aria-label="Coordonnées de l’atelier">
+        <a href={phoneUri}><Phone size={13} aria-hidden="true"/> {phoneDisplay}</a>
+        {settings.contact_email && <a href={`mailto:${settings.contact_email}`}><Mail size={13} aria-hidden="true"/> {settings.contact_email}</a>}
+        {settings.address && <span><MapPin size={13} aria-hidden="true"/> {settings.address}</span>}
+        {settings.hours && <span><Clock size={13} aria-hidden="true"/> {settings.hours}</span>}
+      </address>
+      <nav className="footer-nav" aria-label="Liens utiles">
+        <Link to="/boutique">Boutique</Link>
+        <Link to="/journal">Journal</Link>
+        <Link to={accountTarget}>{accountLabel}</Link>
+        <a href={contactWhatsappUrl} target="_blank" rel="noopener noreferrer">Contact WhatsApp</a>
+      </nav>
+      <span>© {new Date().getFullYear()} {business_name}</span>
+    </div></footer>
+    <a className="whatsapp-float" href={floatWhatsappUrl} target="_blank" rel="noopener noreferrer" aria-label={`Écrire à ${business_name} sur WhatsApp au ${phoneDisplay}`} title={`WhatsApp : ${phoneDisplay}`}>Écrire à {business_name}</a>
     <nav className="bottom-nav" aria-label="Navigation mobile">
       {mobilePrimaryItems.map(({ to, label, icon: Icon, end }) => <NavLink key={label} to={to} end={end} className={({ isActive }) => `bottom-link ${isActive ? 'active' : ''}`}>
         <span className="bottom-icon"><Icon size={19}/></span><span>{label}</span>
@@ -102,8 +162,9 @@ function ProductCard({ product, onAdd }: { product: Product; onAdd: (id: string)
 }
 
 function ShareButtons({ title }: { title: string }) {
+  const { business_name } = useSiteSettings();
   const url = window.location.href;
-  const text = `Découvrez ${title} chez SAVORA`;
+  const text = `Découvrez ${title} chez ${business_name}`;
   return <div className="share-row" aria-label="Partager">
     <span>Partager</span>
     <button type="button" aria-label="Partager par WhatsApp" onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(`${text} ${url}`)}`, '_blank', 'noopener,noreferrer')}>WhatsApp</button>
@@ -118,6 +179,7 @@ function StoryCard({ story }: { story: Story }) {
 }
 
 function HomePage({ products, stories, reviews, onAdd, onReview }: { products: Product[]; stories: Story[]; reviews: Review[]; onAdd: (id: string) => void; onReview: (rating: number, text: string) => Promise<string> }) {
+  const settings = useSiteSettings();
   const [storyFilter, setStoryFilter] = useState('Toutes');
   const [newsletter, setNewsletter] = useState(false);
   const [reviewText, setReviewText] = useState('');
@@ -131,13 +193,13 @@ function HomePage({ products, stories, reviews, onAdd, onReview }: { products: P
     <section className="hero-section hero-video-section">
       <video className="hero-video" src={previewVideo} poster={photos.atelier} autoPlay muted loop playsInline aria-label="Les mains du pâtissier déposent des croissants sur une plaque"/>
       <div className="hero-video-shade"/>
-      <div className="hero-copy"><span className="hero-kicker"><span className="kicker-dot"/> L’ATELIER SAVORA · FORMATIONS CULINAIRES</span>
+      <div className="hero-copy"><span className="hero-kicker"><span className="kicker-dot"/> L’ATELIER {settings.business_name} · FORMATIONS CULINAIRES</span>
         <h1>Un gâteau pensé<br/>pour votre <em>moment.</em></h1>
         <p className="hero-description">Créations sur mesure, douceurs de saison et savoir-faire à apprendre à votre rythme.</p>
         <div className="hero-actions"><Link to="/commande-gateau" className="button button-primary">Commander un gâteau <ArrowRight size={17}/></Link></div>
       </div><div className="hero-image-caption"><span className="caption-line"/><span>Gestes d’atelier · vidéo de démonstration</span></div>
     </section>
-    <section className="home-proof trust-proof"><div><b>Paiement Mobile Money</b><span>MTN MoMo · Moov Money</span></div><i/><div><b>Formations à votre rythme</b><span>Accès illimité après achat</span></div><i/><div><b>Livraison à Cotonou</b><span>zones à confirmer</span></div></section>
+    <section className="home-proof trust-proof"><div><b>Paiement sécurisé</b><span>{settings.payment_methods.map(paymentMethodLabel).join(' · ')}</span></div><i/><div><b>Formations à votre rythme</b><span>Accès illimité après achat</span></div><i/><div><b>Livraison à Cotonou</b><span>zones à confirmer</span></div></section>
 
     <section className="content-section gallery-section"><div className="section-heading"><div><span className="eyebrow">SORTIES DE L’ATELIER</span><h2>De belles choses,<br className="mobile-break"/> faites avec patience.</h2></div><Link to="/boutique" className="section-link">Toutes les créations <ArrowRight size={16}/></Link></div>
       <div className="gallery-strip"><div className="gallery-tile tile-large"><img src={photos.display} alt="Vitrine de pâtisseries, photo d’inspiration"/><span>Tartes de saison</span></div><div className="gallery-tile"><img src={photos.croissants} alt="Croissants dorés et feuilletés"/><span>Viennoiseries</span></div><div className="gallery-tile gallery-note"><span className="note-ornament">✳</span><p>Le bon goût,<br/><i>celui du fait-main.</i></p><Link to="/boutique">Voir la boutique <ArrowRight size={15}/></Link></div></div>
@@ -151,7 +213,7 @@ function HomePage({ products, stories, reviews, onAdd, onReview }: { products: P
       <div className="product-grid featured-grid">{recentEbooks.map(product => <ProductCard key={product.id} product={product} onAdd={onAdd}/>)}</div>
     </section>
 
-    <section className="chef-band"><img src={photos.portrait} alt="Portrait de pâtissière dans son atelier"/><div className="chef-copy"><span className="eyebrow eyebrow-light">DU SAVOIR-FAIRE, PAS DES SECRETS</span><h2>La pâtisserie<br/>devient plus simple<br/>quand on la partage.</h2><p>Des gestes expliqués sans détour, des recettes mises au point dans notre atelier, et l’envie de vous voir réussir.</p></div><div className="chef-side-note">SAVORA <span>·</span> COTONOU, BÉNIN</div></section>
+    <section className="chef-band"><img src={photos.portrait} alt="Portrait de pâtissière dans son atelier"/><div className="chef-copy"><span className="eyebrow eyebrow-light">DU SAVOIR-FAIRE, PAS DES SECRETS</span><h2>La pâtisserie<br/>devient plus simple<br/>quand on la partage.</h2><p>Des gestes expliqués sans détour, des recettes mises au point dans notre atelier, et l’envie de vous voir réussir.</p></div><div className="chef-side-note">{settings.business_name} <span>·</span> {settings.address.toUpperCase()}</div></section>
 
     <section className="content-section testimonials-section"><div className="section-heading"><div><span className="eyebrow">AVIS CLIENTS</span><h2>La pâtisserie se partage.</h2><p>Les avis sont vérifiés par l’atelier avant publication.</p></div></div>{reviews.length ? <div className="testimonial-grid">{reviews.map(review => <article className="testimonial-card" key={review.id}><div className="review-avatar" aria-hidden="true">{review.name.slice(0,1).toUpperCase()}</div><div><div className="stars">{'★'.repeat(review.rating)}{'☆'.repeat(5-review.rating)} <small>{review.rating}/5</small></div><p>« {review.text} »</p><b>{review.name}</b></div></article>)}</div> : <div className="review-empty"><Star size={20}/><p>Aucun avis publié pour le moment. Votre retour sera examiné avant d’apparaître ici.</p></div>}
       <form className="review-form" onSubmit={async e=>{e.preventDefault();setReviewBusy(true);setReviewMsg('');try{const confirmation=await onReview(reviewRating,reviewText);setReviewText('');setReviewMsg(confirmation);}catch(err){setReviewMsg(err instanceof Error?err.message:'Avis impossible.');}finally{setReviewBusy(false);}}}>
@@ -189,6 +251,7 @@ function ShopPage({ products, onAdd, initialFilter }: { products: Product[]; onA
 }
 
 function CoursePage({ products, onAdd }: { products: Product[]; onAdd: (id: string) => void }) {
+  const settings = useSiteSettings();
   const { slug } = useParams();
   const product = products.find(item => item.slug === slug && item.category === 'Formation');
   const courseProductId = product?.id;
@@ -328,7 +391,7 @@ function CoursePage({ products, onAdd }: { products: Product[]; onAdd: (id: stri
 
         <div className="course-title-row">
           <div>
-            <span className="eyebrow">SAVORA · FORMATION CULINAIRE EN LIGNE</span>
+            <span className="eyebrow">{settings.business_name} · FORMATION CULINAIRE EN LIGNE</span>
             <h1>{product.title}</h1>
             <p className="course-subtitle">{course?.lead ?? product.description}</p>
           </div>
@@ -447,7 +510,7 @@ function CoursePage({ products, onAdd }: { products: Product[]; onAdd: (id: stri
             </>}
           {videoMsg && <p className="form-message" role="status">{videoMsg}</p>}
           <div className="accepted-payment">
-            <span><Wallet size={16}/> MTN MoMo</span><span><Wallet size={16}/> Moov Money</span>
+            {settings.payment_methods.map(code => <span key={code}>{code === 'card' ? <CreditCard size={16}/> : <Wallet size={16}/>} {paymentMethodLabel(code)}</span>)}
           </div>
           <div className="secure-note">
             <LockKeyhole size={14}/> {curriculum?.product.has_access
@@ -459,7 +522,7 @@ function CoursePage({ products, onAdd }: { products: Product[]; onAdd: (id: stri
         </div>
         <div className="course-help">
           <span>Une question avant de commencer ?</span>
-          <a href="https://wa.me/2290141568990" target="_blank" rel="noreferrer">Parler à l’atelier <ArrowUpRight size={14}/></a>
+          <a href={whatsappUrl(settings)} target="_blank" rel="noreferrer">Parler à l’atelier <ArrowUpRight size={14}/></a>
         </div>
       </aside>
     </div>
@@ -491,7 +554,10 @@ function CakeOrderPage() {
 }
 
 function CartPage({ cart, products, setCart, onPaid }: { cart: CartLine[]; products: Product[]; setCart: (cart: CartLine[]) => void; onPaid: (order: Order) => void }) {
-  const [method, setMethod] = useState('MTN Mobile Money');
+  const settings = useSiteSettings();
+  const paymentOptions = settings.payment_methods.map(code => ({ code, ...PAYMENT_METHODS[code], icon: code === 'card' ? CreditCard : Wallet }));
+  const [method, setMethod] = useState(settings.payment_methods[0]);
+  const activeMethod = settings.payment_methods.includes(method) ? method : (settings.payment_methods[0] ?? 'mtn');
   const [phone, setPhone] = useState('');
   const [message, setMessage] = useState('');
   const [complete, setComplete] = useState(false);
@@ -515,7 +581,7 @@ function CartPage({ cart, products, setCart, onPaid }: { cart: CartLine[]; produ
     if (digits.length < 8) { setMessage('Saisissez un numéro de téléphone valide pour continuer.'); return; }
     setMessage('');
 
-    const methodCode = method === 'Moov Money' ? 'moov' : method === 'Carte bancaire' ? 'card' : 'mtn';
+    const methodCode = activeMethod;
     if (supabaseConfigured && supabase && sessionEmail) {
       setBusy(true);
       try {
@@ -561,7 +627,7 @@ function CartPage({ cart, products, setCart, onPaid }: { cart: CartLine[]; produ
       date: new Date().toISOString(),
       total,
       items: lines.map(line => `${line.product.title} × ${line.quantity}`),
-      payment: method,
+      payment: PAYMENT_METHODS[activeMethod].name,
       status: 'demo',
     };
     onPaid(order);
@@ -573,9 +639,7 @@ function CartPage({ cart, products, setCart, onPaid }: { cart: CartLine[]; produ
     {!lines.length ? <div className="empty-cart"><span className="empty-cart-icon"><ShoppingBasket size={25}/></span><h2>Votre panier est encore vide.</h2><p>Il y a sûrement une recette ou une douceur qui vous attend.</p><Link to="/boutique" className="button button-primary">Explorer la boutique <ArrowRight size={16}/></Link></div> : <div className="checkout-layout"><div className="cart-lines"><div className="checkout-step"><span>1</span><div><b>Votre sélection</b><small>{lines.reduce((sum, line) => sum + line.quantity, 0)} article(s)</small></div></div>
       {lines.map(line => <article className="cart-line" key={line.productId}><img src={line.product.image} alt=""/><div className="cart-line-info"><span className="eyebrow">{line.product.category}</span><b>{line.product.title}</b><span>{money(line.product.price)}</span></div><div className="quantity-control"><button onClick={() => updateQuantity(line.productId, line.quantity - 1)} aria-label="Retirer un article"><Minus size={14}/></button><span>{line.quantity}</span><button onClick={() => updateQuantity(line.productId, line.quantity + 1)} aria-label="Ajouter un article"><Plus size={14}/></button></div><button className="remove-line" onClick={() => updateQuantity(line.productId, 0)} aria-label="Supprimer"><X size={17}/></button></article>)}
       <Link to="/boutique" className="continue-shopping"><ArrowDown size={15}/> Continuer mes achats</Link>
-    </div><form className="payment-card" onSubmit={pay}><div className="checkout-step"><span>2</span><div><b>Paiement</b><small>Choisissez votre moyen de paiement</small></div></div><div className="payment-options">{[
-      { name: 'MTN Mobile Money', detail: 'MTN MoMo', icon: Wallet },{ name: 'Moov Money', detail: 'Moov Money', icon: Wallet },{ name: 'Carte bancaire', detail: 'Visa · Mastercard', icon: CreditCard },
-    ].map(option => <label className={`payment-option ${method === option.name ? 'chosen' : ''}`} key={option.name}><input type="radio" name="method" value={option.name} checked={method === option.name} onChange={() => setMethod(option.name)}/><span className="radio-dot"/><option.icon size={19}/><span><b>{option.name}</b><small>{option.detail}</small></span>{method === option.name && <Check className="payment-check" size={17}/>}</label>)}</div><label className="field-label" htmlFor="phone">Numéro de téléphone</label><div className="phone-field"><span>+229</span><input id="phone" type="tel" placeholder="01 90 00 00 00" value={phone} onChange={event => setPhone(event.target.value)} required/></div><p className="payment-hint">Ce numéro sert à vous contacter au sujet de votre commande.</p>
+    </div><form className="payment-card" onSubmit={pay}><div className="checkout-step"><span>2</span><div><b>Paiement</b><small>Choisissez votre moyen de paiement</small></div></div><div className="payment-options">{paymentOptions.map(option => <label className={`payment-option ${activeMethod === option.code ? 'chosen' : ''}`} key={option.code}><input type="radio" name="method" value={option.code} checked={activeMethod === option.code} onChange={() => setMethod(option.code)}/><span className="radio-dot"/><option.icon size={19}/><span><b>{option.name}</b><small>{option.detail}</small></span>{activeMethod === option.code && <Check className="payment-check" size={17}/>}</label>)}</div><label className="field-label" htmlFor="phone">Numéro de téléphone</label><div className="phone-field"><span>+229</span><input id="phone" type="tel" placeholder="01 90 00 00 00" value={phone} onChange={event => setPhone(event.target.value)} required/></div><p className="payment-hint">Ce numéro sert à vous contacter au sujet de votre commande.</p>
       <div className="order-total"><span>Total à payer</span><b>{money(total)}</b></div>{message && <p className="form-message" role="status">{message}</p>}<button className="button button-primary full-button pay-button" type="submit" disabled={busy}>{busy ? 'Enregistrement…' : supabaseConfigured && sessionEmail && !paymentsEnabled ? `Valider la commande · ${money(total)}` : `Payer ${money(total)}`} <ArrowRight size={16}/></button><div className="secure-note"><LockKeyhole size={14}/> {supabaseConfigured && sessionEmail ? paymentsEnabled ? 'Redirection sécurisée vers FedaPay après validation.' : 'Commande enregistrée sur votre compte · paiement à activer' : 'Commande de démonstration · aucun paiement réel'}</div></form></div>}
   </div>;
 }
@@ -643,6 +707,7 @@ export default function App() {
     { id:'demo-atelier', slug:'matinee-atelier-cotonou', kind:'Vlog', title:'Une matinée dans notre atelier à Cotonou', category:'Coulisses', content:'Un aperçu des gestes du matin dans notre atelier de Cotonou.', cover:photos.atelier, coverType:'image', duration:'6 min', status:'Publié', createdAt:'2026-01-03' },
   ], 'damala-stories'));
   const [reviews, setReviews] = useState<Review[]>([]);
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [toast, setToast] = useState('');
   useEffect(() => { writeStored(STORAGE_KEYS.products, catalog); }, [catalog]);
   useEffect(() => { writeStored(STORAGE_KEYS.cart, cart); }, [cart]);
@@ -684,6 +749,8 @@ export default function App() {
     })();
     void supabase.from('reviews').select('id,customer_name,rating,message,created_at').eq('status','published').order('created_at',{ascending:false}).limit(12)
       .then(({data,error})=>{ if(!alive||error||!data) return; setReviews(data.map((r:any)=>({id:r.id,name:r.customer_name,rating:r.rating,text:r.message,createdAt:r.created_at}))); });
+    void supabase.from('app_settings').select('value').eq('key','business').maybeSingle()
+      .then(({data,error})=>{ if(!alive||error||!data) return; setSiteSettings(normalizeSiteSettings(data.value)); });
     return () => { alive = false; };
   }, []);
   const count = useMemo(() => cart.reduce((sum, line) => sum + line.quantity, 0), [cart]);
@@ -700,7 +767,7 @@ export default function App() {
   };
   const paid = (order: Order) => { setOrders(current => [order, ...current]); setCart([]); };
   const confirmPayment = useCallback(() => setCart([]), []);
-  return <><Routes>
+  return <SiteSettingsContext.Provider value={siteSettings}><Routes>
     <Route element={<Frame count={count} email={auth.email}/>}>
       <Route index element={<HomePage products={catalog} stories={stories} reviews={reviews} onAdd={addToCart} onReview={submitReview}/>} />
       <Route path="commande-gateau" element={<CakeOrderPage/>} />
@@ -728,10 +795,10 @@ export default function App() {
         <Route path="*" element={<Navigate to="/compte" replace/>} />
       </Route>
     </Route>
-  </Routes><Toast message={toast}/></>;
+  </Routes><Toast message={toast}/></SiteSettingsContext.Provider>;
 }
 
-function JournalPage({ stories }: { stories: Story[] }) { const [category,setCategory]=useState('Toutes'); const items=stories.filter(s=>s.status==='Publié'&&(category==='Toutes'||s.category===category)); const categories=['Toutes',...Array.from(new Set(stories.filter(s=>s.status==='Publié').map(s=>s.category)))]; return <div className="page-content"><div className="page-intro"><span className="eyebrow">SAVORA · LE JOURNAL</span><h1>Vidéos, recettes et gestes.</h1><p>Des idées pour cuisiner et apprendre à votre rythme.</p></div><div className="story-filters">{categories.map(c=><button key={c} className={`filter-pill ${category===c?'selected':''}`} onClick={()=>setCategory(c)}>{c}</button>)}</div><div className="story-grid">{items.map(story=><StoryCard story={story} key={story.id}/>)}</div><div className="newsletter-section"><div><h2>Une recette gratuite à découvrir</h2><p>Inscription de démonstration uniquement.</p></div></div></div>; }
+function JournalPage({ stories }: { stories: Story[] }) { const settings = useSiteSettings(); const [category,setCategory]=useState('Toutes'); const items=stories.filter(s=>s.status==='Publié'&&(category==='Toutes'||s.category===category)); const categories=['Toutes',...Array.from(new Set(stories.filter(s=>s.status==='Publié').map(s=>s.category)))]; return <div className="page-content"><div className="page-intro"><span className="eyebrow">{settings.business_name} · LE JOURNAL</span><h1>Vidéos, recettes et gestes.</h1><p>Des idées pour cuisiner et apprendre à votre rythme.</p></div><div className="story-filters">{categories.map(c=><button key={c} className={`filter-pill ${category===c?'selected':''}`} onClick={()=>setCategory(c)}>{c}</button>)}</div><div className="story-grid">{items.map(story=><StoryCard story={story} key={story.id}/>)}</div><div className="newsletter-section"><div><h2>Une recette gratuite à découvrir</h2><p>Inscription de démonstration uniquement.</p></div></div></div>; }
 function ArticleRoute({ stories }: { stories: Story[] }) { const { slug } = useParams(); return <ArticlePage story={stories.find(item => item.slug === slug)}/>; }
 function ArticlePage({ story }: { story?: Story }) {
   const cover = useMediaSource(story?.cover || '');
