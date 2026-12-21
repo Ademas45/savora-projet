@@ -71,6 +71,7 @@ Dernière mise à jour : 2026-12-18
 
 ## En cours
 
+- Validation manuelle des commandes : correctif livré (`supabase/migrations/20261218000000_manual-order-payment-fix.sql`, non appliqué en base) — à appliquer dans le SQL Editor Supabase puis QA sur une commande en attente.
 - Formations en ligne : QA du parcours client connecté (lecture, reprise, marquage, refus d'accès sur leçon complète) avec le compte de test, puis téléversement des vraies vidéos par leçon.
 - Rotation de la clé secrète FedaPay sandbox exposée pendant le diagnostic.
 
